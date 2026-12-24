@@ -204,9 +204,13 @@ module.exports = function (sql) {
   });
 
   // GET /:id/earnings
-  router.get('/:id/earnings', async (req, res) => {
+  router.get('/:id/earnings', authenticateToken, async (req, res) => {
     const { period = 'month' } = req.query;
     try {
+      if (!['managing_partner', 'advisor'].includes(req.user.role)) {
+        const own = await sql`SELECT advocate_id FROM advocates WHERE advocate_id = ${req.params.id} AND user_id = ${req.user.user_id}`;
+        if (own.length === 0) return res.status(403).json({ error: 'Forbidden' });
+      }
       let rows;
       if (period === 'month') {
         rows = await sql`

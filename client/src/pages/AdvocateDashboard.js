@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { StatTile, QuickAction, greeting as greet } from '../components/ui';
 
 const NAVY = '#1C2A40';
 const GRAY = '#64748B';
@@ -117,40 +118,35 @@ export default function AdvocateDashboard() {
   if (loading) return <div className="loading">Loading your dashboard...</div>;
   if (!data) return <div className="loading">Unable to load dashboard</div>;
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todaySessions = data.consultation_sessions.filter(
-    s => s.scheduled_date === new Date().toISOString().split('T')[0]
+    s => String(s.scheduled_date).slice(0, 10) === todayStr
   );
   const upcomingSessions = data.consultation_sessions.filter(
-    s => s.scheduled_date >= new Date().toISOString().split('T')[0]
+    s => String(s.scheduled_date).slice(0, 10) >= todayStr
   );
 
   return (
     <div className="dashboard page-with-nav">
-      <div className="greeting">{greeting}, Adv. {user?.full_name?.split(' ')[0]} 👋</div>
-      <div className="sub-greeting">
-        {data.stats.active_matters} active cases · {upcomingSessions.length} upcoming sessions · {todaySessions.length} today
+      <div className="ui-hero rise">
+        <div className="eyebrow">Advocate · {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        <h1>{greet()}, Adv. {user?.full_name?.split(' ')[0]}</h1>
+        <p>{data.stats.active_matters} active cases · {upcomingSessions.length} upcoming sessions · {todaySessions.length} today</p>
       </div>
 
       {/* Quick Stats */}
-      <div className="stats-grid" style={{ marginBottom: '24px' }}>
-        <div className="stat-card">
-          <div className="stat-value">{data.stats.active_matters}</div>
-          <div className="stat-label">Active Cases</div>
-        </div>
-        <div className="stat-card" style={{ cursor: upcomingSessions.length > 0 ? 'pointer' : 'default' }} onClick={() => upcomingSessions.length > 0 && setView('sessions')}>
-          <div className="stat-value" style={{ color: upcomingSessions.length > 0 ? '#1C2A40' : 'inherit' }}>{upcomingSessions.length}</div>
-          <div className="stat-label">Upcoming Sessions</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{todaySessions.length}</div>
-          <div className="stat-label">Today's Sessions</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">₹{data.stats.earnings_this_month.toLocaleString('en-IN')}</div>
-          <div className="stat-label">Earnings This Month</div>
-        </div>
+      <div className="ui-stat-grid">
+        <StatTile label="Active Cases" value={data.stats.active_matters} icon="⚖" delay={0} onClick={() => navigate('/crm/cases')} />
+        <StatTile label="Upcoming Sessions" value={upcomingSessions.length} icon="📹" delay={60} onClick={upcomingSessions.length > 0 ? () => setView('sessions') : undefined} />
+        <StatTile label="Today's Sessions" value={todaySessions.length} icon="📅" tone={todaySessions.length ? 'warn' : 'blue'} delay={120} />
+        <StatTile label="Earnings This Month" value={Number(data.stats.earnings_this_month) || 0} icon="💰" tone="ok" format={(n) => `₹${Math.round(n).toLocaleString('en-IN')}`} delay={180} />
+      </div>
+
+      <div className="ui-quick-grid">
+        <QuickAction icon="📁" label="My matters" sub="Intake and notes" onClick={() => navigate('/crm/matters')} delay={60} />
+        <QuickAction icon="💬" label="Secure chat" sub="Message clients" onClick={() => navigate('/chat')} delay={120} />
+        <QuickAction icon="👤" label="My profile" sub="Bio, practice areas, availability" onClick={() => navigate('/profile')} delay={180} />
       </div>
 
       {/* View Tabs */}
@@ -308,11 +304,11 @@ export default function AdvocateDashboard() {
                             📅 Please join on <strong>{new Date(String(session.scheduled_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</strong> at <strong>{(() => { const [h, m] = session.scheduled_time.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`; })()}</strong>
                           </div>
                           <div style={{ fontSize: '11px', color: '#3B82F6', marginTop: '2px' }}>
-                            Sign in with your Google account to enter the meeting
+                            Opens in Jitsi Meet. The first person to join may be asked to sign in.
                           </div>
                         </div>
                         <a href={session.meeting_link} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ padding: '9px 18px', background: '#1A73E8', color: '#FFF', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                          Join Meet →
+                          Join Meeting →
                         </a>
                       </div>
                       <div style={{ padding: '8px 14px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', letterSpacing: '0.02em' }}>

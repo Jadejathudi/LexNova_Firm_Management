@@ -1,7 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../../utils/api';
+import { useAuth } from '../../context/AuthContext';
+import { StatTile, Skeleton, Section, QuickAction, greeting, ROLE_LABELS } from '../../components/ui';
+
+const firstName = (name = '') => name.replace(/^(Sri\.|Shri\.|Smt\.|Dr\.|Adv\.)\s*/i, '').split(' ')[0];
 
 export default function CRMDashboard() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -12,42 +19,44 @@ export default function CRMDashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="loading">Loading dashboard...</div>;
-  if (!data) return <div className="loading">Unable to load dashboard</div>;
+  const hero = (
+    <div className="ui-hero rise">
+      <div className="eyebrow">{ROLE_LABELS[user?.role] || 'Team'} · Command Centre</div>
+      <h1>{greeting()}, {firstName(user?.full_name)}</h1>
+      <p>{data ? `${data.stats.active_matters} active matters and ${data.stats.hearings_this_week} hearings this week.` : 'Pulling together the firm at a glance…'}</p>
+    </div>
+  );
+
+  if (loading) return <div>{hero}<Section><Skeleton lines={5} /></Section></div>;
+  if (!data) return <div>{hero}<div className="loading">Unable to load dashboard</div></div>;
 
   const maxCases = Math.max(...data.advocate_workloads.map(a => a.active_cases), 1);
+  const isPartner = user?.role === 'managing_partner';
 
   return (
     <div>
-      <h2 style={{ color: '#1C2A40', marginBottom: 24 }}>Command Centre</h2>
+      {hero}
 
-      <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-value">{data.stats.active_matters}</div>
-          <div className="stat-label">Active Matters</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{data.stats.hearings_this_week}</div>
-          <div className="stat-label">Hearings This Week</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value" style={{ color: data.stats.overdue_invoices > 0 ? '#EF4444' : undefined }}>
-            {data.stats.overdue_invoices}
-          </div>
-          <div className="stat-label">Overdue Invoices</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">₹{(data.stats.total_revenue / 100000).toFixed(1)}L</div>
-          <div className="stat-label">Total Revenue</div>
-        </div>
+      <div className="ui-stat-grid">
+        <StatTile label="Active Matters" value={data.stats.active_matters} icon="📁" delay={0} onClick={() => navigate('/crm/matters')} />
+        <StatTile label="Hearings This Week" value={data.stats.hearings_this_week} icon="⚖" delay={60} onClick={() => navigate('/crm/cases')} />
+        <StatTile label="Overdue Invoices" value={data.stats.overdue_invoices} icon="⚠" tone={data.stats.overdue_invoices > 0 ? 'danger' : 'blue'} delay={120} onClick={isPartner ? () => navigate('/crm/finance') : undefined} />
+        <StatTile label="Total Revenue" value={Number(data.stats.total_revenue) || 0} icon="💰" tone="ok" format={(n) => `₹${(n / 100000).toFixed(1)}L`} delay={180} onClick={isPartner ? () => navigate('/crm/finance') : undefined} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+      <div className="ui-quick-grid">
+        <QuickAction icon="📁" label="Matters" sub="Intake and assignments" onClick={() => navigate('/crm/matters')} delay={60} />
+        <QuickAction icon="👔" label="Team" sub="Advocates and staff" onClick={() => navigate('/crm/team')} delay={120} />
+        <QuickAction icon="📅" label="Bookings" sub="Consultations desk" onClick={() => navigate('/crm/consultations')} delay={180} />
+        <QuickAction icon="👤" label="My profile" sub="Your details and password" onClick={() => navigate('/profile')} delay={240} />
+      </div>
+
+      <div className="crm-two-col">
         {/* Advocate Workloads */}
         <div className="card">
           <div className="card-header">Advocate Workloads</div>
           {data.advocate_workloads.map(a => {
-            const pct = (a.active_cases / 20) * 100;
+            const pct = (a.active_cases / Math.max(maxCases, 20)) * 100;
             const level = a.active_cases > 14 ? 'danger' : a.active_cases > 10 ? 'warning' : 'normal';
             return (
               <div key={a.user_id} className="workload-bar">

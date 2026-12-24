@@ -3,18 +3,22 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken, generateToken } = require('../middleware/auth');
 
+// Types the consultations table accepts
+const GUEST_MATTER_TYPES = ['criminal', 'civil', 'corporate', 'family', 'real_estate', 'other'];
+
 module.exports = function (sql) {
   const router = express.Router();
 
-  // POST /api/auth/guest-book
-  router.post('/guest-book', async (req, res) => {
-    const { guest_name, guest_phone, matter_type, description, urgency, consultation_mode, preferred_date, preferred_time } = req.body;
+  // POST /api/auth/guest-book — signed-in users only; the booker is always the account holder
+  router.post('/guest-book', authenticateToken, async (req, res) => {
+    const { matter_type, description, urgency, consultation_mode, preferred_date, preferred_time } = req.body;
 
-    if (!guest_name || !guest_phone || !matter_type) {
-      return res.status(400).json({ error: 'Name, phone, and matter type are required' });
+    if (!matter_type || !preferred_date || !preferred_time) {
+      return res.status(400).json({ error: 'Matter type, preferred date and time are required' });
     }
-    if (!/^\d{10}$/.test(guest_phone)) {
-      return res.status(400).json({ error: 'Phone must be 10 digits' });
+    const normalizedType = String(matter_type).trim().toLowerCase();
+    if (!GUEST_MATTER_TYPES.includes(normalizedType)) {
+      return res.status(400).json({ error: `Matter type must be one of: ${GUEST_MATTER_TYPES.join(', ')}` });
     }
 
     const consultation_id = uuidv4();
@@ -22,9 +26,12 @@ module.exports = function (sql) {
     const normalizedMode = ['video', 'phone', 'office'].includes(consultation_mode) ? consultation_mode : 'video';
 
     try {
+      const bookers = await sql`SELECT full_name, phone FROM users WHERE user_id = ${req.user.user_id} AND is_active = 1`;
+      if (bookers.length === 0) return res.status(401).json({ error: 'Please sign in to book' });
+
       await sql`
         INSERT INTO consultations (consultation_id, guest_name, guest_phone, matter_type, description, urgency, consultation_mode, preferred_date, preferred_time)
-        VALUES (${consultation_id}, ${guest_name}, ${guest_phone}, ${matter_type}, ${description || null}, ${normalizedUrgency}, ${normalizedMode}, ${preferred_date}, ${preferred_time})
+        VALUES (${consultation_id}, ${bookers[0].full_name}, ${bookers[0].phone}, ${normalizedType}, ${description || null}, ${normalizedUrgency}, ${normalizedMode}, ${preferred_date}, ${preferred_time})
       `;
       res.status(201).json({
         booking_id: consultation_id,

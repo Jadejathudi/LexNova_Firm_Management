@@ -6,7 +6,7 @@ module.exports = function (sql) {
   const router = express.Router();
 
   // GET /api/dashboard
-  router.get('/', authenticateToken, requireRole('managing_partner', 'advisor', 'senior_advocate', 'junior_advocate'), async (req, res) => {
+  router.get('/', authenticateToken, requireRole('managing_partner', 'advisor'), async (req, res) => {
     try {
       const [amRows, hwRows, oiRows, rmRows, trRows, tcRows, tconRows] = await Promise.all([
         sql`SELECT COUNT(*) as c FROM cases WHERE status != 'closed'`,

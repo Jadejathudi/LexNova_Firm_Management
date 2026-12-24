@@ -9,25 +9,37 @@ async function apiFetch(endpoint, options = {}) {
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
-  if (res.status === 401) {
+  const isAuthCall = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
+  // Only treat a 401 as an expired session when we actually sent a token;
+  // a wrong password at login must show its error instead of reloading the page.
+  if (res.status === 401 && token && !isAuthCall) {
     localStorage.removeItem('clearcase_token');
     localStorage.removeItem('clearcase_user');
     window.location.href = '/login';
     throw new Error('Session expired');
   }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
 
 export const api = {
   // Auth
-  guestBook: (data) => apiFetch('/auth/guest-book', { method: 'POST', body: JSON.stringify(data) }),
   createConsultationRequest: (data) => apiFetch('/consultations/requests', { method: 'POST', body: JSON.stringify(data) }),
   register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   login: (data) => apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => apiFetch('/auth/logout', { method: 'POST' }),
   getMe: () => apiFetch('/auth/me'),
+
+  // Profile (every role: view/edit own details)
+  getProfile: () => apiFetch('/profile'),
+  updateProfile: (data) => apiFetch('/profile', { method: 'PATCH', body: JSON.stringify(data) }),
+  changePassword: (data) => apiFetch('/profile/password', { method: 'POST', body: JSON.stringify(data) }),
 
   // Dashboard
   getDashboard: () => apiFetch('/dashboard'),
@@ -147,7 +159,7 @@ export const api = {
   updateConsultationRequestStatus: (requestId, status) => apiFetch(`/consultations/requests/${requestId}`, { method: 'PUT', body: JSON.stringify({ status }) }),
   scheduleConsultationRequest: (requestId, data) => apiFetch(`/consultations/requests/${requestId}/schedule`, { method: 'POST', body: JSON.stringify(data) }),
   getConsultationSessions: (advocateId) => apiFetch(`/consultations/sessions/${advocateId}`),
-  getConsultationSession: (sessionId) => apiFetch(`/consultations/sessions/${sessionId}/details`),
+  getConsultationSession: (sessionId) => apiFetch(`/consultations/${sessionId}/details`),
   getAllConsultationSessions: () => apiFetch('/consultations/sessions'),
   createConsultationSession: (data) => apiFetch('/consultations/sessions', { method: 'POST', body: JSON.stringify(data) }),
 

@@ -1,13 +1,20 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
-const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { del } = require('@vercel/blob');
-const { authenticateToken, JWT_SECRET } = require('../middleware/auth');
+const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
+const { insertWithNumber } = require('../lib/numbering');
 
 function splitList(value) {
   return String(value || '').split(',').map(item => item.trim()).filter(Boolean);
+}
+
+// Corrects a stuck-shift typo in stored areas ("COnstitutional"); acronyms are left alone
+function parseAreas(value) {
+  const areas = JSON.parse(value || '[]').map(area =>
+    area.replace(/\b([A-Z])([A-Z])(?=[a-z]{2,})/g, (_, first, second) => first + second.toLowerCase()));
+  return [...new Set(areas)];
 }
 
 function isValidJudgePhoto(profilePhoto) {
@@ -59,7 +66,7 @@ function currentMonthYear() {
 function parseJudge(j, slotsBooked) {
   return {
     ...j,
-    areas: JSON.parse(j.areas || '[]'),
+    areas: parseAreas(j.areas),
     languages: JSON.parse(j.languages || '[]'),
     slots_booked: slotsBooked,
     slots_left: j.total_slots - slotsBooked,
@@ -150,27 +157,13 @@ module.exports = function (sql) {
   });
 
   // ── POST /bookings ─────────────────────────────────────────────
-  router.post('/bookings', async (req, res) => {
-    // Optional auth — attach user if token present
-    let userId = null;
-    const authHeader = req.headers['authorization'];
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = jwt.verify(authHeader.slice(7), JWT_SECRET);
-        userId = decoded.user_id;
-      } catch (_) { /* anonymous booking is fine */ }
-    }
-
-    const {
-      judge_id, service_type, preferred_date, preferred_slot, session_format,
-      guest_name, guest_phone, guest_email,
-    } = req.body;
+  // Signed-in users only; the booker is always the account holder
+  router.post('/bookings', authenticateToken, async (req, res) => {
+    const userId = req.user.user_id;
+    const { judge_id, service_type, preferred_date, preferred_slot, session_format } = req.body;
 
     if (!judge_id || !service_type || !preferred_date || !preferred_slot || !session_format) {
       return res.status(400).json({ error: 'judge_id, service_type, preferred_date, preferred_slot, session_format are required' });
-    }
-    if (!userId && (!guest_name || !guest_phone)) {
-      return res.status(400).json({ error: 'Name and phone are required for guest bookings' });
     }
     const validServices = ['review', 'second', 'prehear', 'settle'];
     if (!validServices.includes(service_type)) {
@@ -210,11 +203,11 @@ module.exports = function (sql) {
 
       await sql`
         INSERT INTO bench_bookings
-          (booking_id, booking_ref, judge_id, user_id, guest_name, guest_phone, guest_email,
-           service_type, preferred_date, preferred_slot, session_format, status, created_at, updated_at)
+          (booking_id, booking_ref, judge_id, user_id, service_type,
+           preferred_date, preferred_slot, session_format, status, created_at, updated_at)
         VALUES
-          (${bookingId}, ${bookingRef}, ${judge_id}, ${userId}, ${guest_name || null}, ${guest_phone || null},
-           ${guest_email || null}, ${service_type}, ${preferred_date}, ${preferred_slot}, ${session_format},
+          (${bookingId}, ${bookingRef}, ${judge_id}, ${userId}, ${service_type},
+           ${preferred_date}, ${preferred_slot}, ${session_format},
            'pending', NOW(), NOW())
       `;
 
@@ -225,29 +218,25 @@ module.exports = function (sql) {
         await sql`INSERT INTO bench_judge_slots (slot_id, judge_id, month_year, slots_booked) VALUES (${uuidv4()}, ${judge_id}, ${monthYear}, 1)`;
       }
 
-      // Auto-create lightweight matter for logged-in users
+      // Auto-create lightweight matter when the booker has a client record
       let matterId = null;
-      if (userId) {
-        try {
-          const clientRows = await sql`SELECT client_id FROM clients WHERE user_id = ${userId}`;
-          if (clientRows.length > 0) {
-            const clientId = clientRows[0].client_id;
-            const year = new Date().getFullYear();
-            const countRows = await sql`SELECT COUNT(*) as c FROM matters`;
-            const matterRef = `M-${year}-${String(Number(countRows[0].c) + 1).padStart(4, '0')}`;
-            matterId = uuidv4();
-            const serviceLabel = { review: 'Case Review', second: 'Second Opinion', prehear: 'Pre-Hearing Prep', settle: 'Settlement Assessment' }[service_type] || service_type;
-            await sql`
-              INSERT INTO matters (matter_id, matter_ref, client_id, user_id, matter_type, title, status, brief, bench_booking_id, vertical_data, created_by)
-              VALUES (${matterId}, ${matterRef}, ${clientId}, ${userId}, 'bench',
-                      ${'Bench Session: ' + serviceLabel}, 'open', null, ${bookingId},
-                      ${JSON.stringify({ service_type, session_format, judge_name: judge.name })}, ${userId})
-            `;
-            await sql`INSERT INTO matter_advocates (id, matter_id, advocate_id) VALUES (${uuidv4()}, ${matterId}, ${judge.user_id})`;
-          }
-        } catch (mErr) {
-          console.error('[Bench matter auto-create] skipped:', mErr.message);
+      try {
+        const clientRows = await sql`SELECT client_id FROM clients WHERE user_id = ${userId}`;
+        if (clientRows.length > 0) {
+          const clientId = clientRows[0].client_id;
+          const newMatterId = uuidv4();
+          const serviceLabel = { review: 'Case Review', second: 'Second Opinion', prehear: 'Pre-Hearing Prep', settle: 'Settlement Assessment' }[service_type] || service_type;
+          await insertWithNumber(sql, 'matter', (matterRef) => sql`
+            INSERT INTO matters (matter_id, matter_ref, client_id, user_id, matter_type, title, status, brief, bench_booking_id, vertical_data, created_by)
+            VALUES (${newMatterId}, ${matterRef}, ${clientId}, ${userId}, 'bench',
+                    ${'Bench Session: ' + serviceLabel}, 'open', null, ${bookingId},
+                    ${JSON.stringify({ service_type, session_format, judge_name: judge.name })}, ${userId})
+          `);
+          matterId = newMatterId; // reported only once the row exists
+          await sql`INSERT INTO matter_advocates (id, matter_id, advocate_id) VALUES (${uuidv4()}, ${matterId}, ${judge.user_id})`;
         }
+      } catch (mErr) {
+        console.error('[Bench matter auto-create] skipped:', mErr.message);
       }
 
       res.status(201).json({
@@ -312,9 +301,10 @@ module.exports = function (sql) {
       const { status } = req.query;
       try {
         let query = `
-          SELECT b.*, j.name AS judge_name, j.tier, j.city
+          SELECT b.*, j.name AS judge_name, j.tier, j.city, u.full_name AS client_name
           FROM bench_bookings b
           JOIN bench_judges j ON b.judge_id = j.judge_id
+          LEFT JOIN users u ON b.user_id = u.user_id
           WHERE 1=1
         `;
         const params = [];
@@ -359,7 +349,7 @@ module.exports = function (sql) {
   // ── Admin: GET /admin/judges ───────────────────────────────────
   router.get('/admin/judges',
     authenticateToken,
-    requireRole('managing_partner', 'advisor'),
+    requireRole('managing_partner', 'advisor', 'reception'),
     async (req, res) => {
       try {
         const monthYear = currentMonthYear();
@@ -551,7 +541,7 @@ module.exports = function (sql) {
   // ── Admin: GET /admin/stats ────────────────────────────────────
   router.get('/admin/stats',
     authenticateToken,
-    requireRole('managing_partner', 'advisor'),
+    requireRole('managing_partner', 'advisor', 'reception'),
     async (req, res) => {
       try {
         const monthYear = currentMonthYear();
@@ -600,7 +590,7 @@ module.exports = function (sql) {
 
       res.json({
         ...judge,
-        areas: JSON.parse(judge.areas || '[]'),
+        areas: parseAreas(judge.areas),
         languages: JSON.parse(judge.languages || '[]'),
         slots_booked: slotsBooked,
         slots_left: judge.total_slots - slotsBooked,

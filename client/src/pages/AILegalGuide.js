@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../utils/api';
 
+// Answers use **bold** and *italic* marks
+function formatAnswer(text) {
+  return text.split(/(\*\*.+?\*\*|\*[^*\n]+\*)/g).map((part, i) => {
+    if (i % 2 === 0) return part;
+    return part.startsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : <em key={i}>{part.slice(1, -1)}</em>;
+  });
+}
+
 export default function AILegalGuide() {
   const [question, setQuestion] = useState('');
   const [conversation, setConversation] = useState([]);
@@ -64,7 +72,7 @@ export default function AILegalGuide() {
           ) : (
             <div>
               <div className="ai-bubble">
-                <div className="ai-response">{msg.text}</div>
+                <div className="ai-response">{formatAnswer(msg.text)}</div>
                 {msg.disclaimer && <div className="disclaimer">⚖️ {msg.disclaimer}</div>}
               </div>
               {msg.escalate && (

@@ -47,10 +47,29 @@ module.exports = function (sql) {
       if (rows.length === 0) return res.status(404).json({ error: 'Client not found' });
       const client = rows[0];
 
-      if (req.user.role === 'billing') return res.status(403).json({ error: 'Client PII access not permitted' });
-      if (req.user.role === 'reception') return res.json({ client_id: client.client_id, full_name: client.full_name, phone: client.phone });
-
-      res.json(client);
+      const { role, user_id } = req.user;
+      if (role === 'billing') return res.status(403).json({ error: 'Client PII access not permitted' });
+      if (role === 'reception') return res.json({ client_id: client.client_id, full_name: client.full_name, phone: client.phone });
+      if (role === 'managing_partner' || role === 'advisor') return res.json(client);
+      if (role === 'client') {
+        if (client.user_id !== user_id) return res.status(403).json({ error: 'Forbidden' });
+        return res.json(client);
+      }
+      if (role === 'senior_advocate' || role === 'junior_advocate') {
+        const assigned = await sql`
+          SELECT 1 FROM cases m
+          JOIN matter_assignments ma ON ma.matter_id = m.matter_id AND ma.is_active = 1
+          WHERE m.client_id = ${client.client_id} AND ma.advocate_id = ${user_id}
+          UNION
+          SELECT 1 FROM matters lm
+          JOIN matter_advocates mad ON mad.matter_id = lm.matter_id
+          WHERE lm.client_id = ${client.client_id} AND mad.advocate_id = ${user_id}
+          LIMIT 1
+        `;
+        if (assigned.length === 0) return res.status(403).json({ error: 'Forbidden' });
+        return res.json(client);
+      }
+      return res.status(403).json({ error: 'Forbidden' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

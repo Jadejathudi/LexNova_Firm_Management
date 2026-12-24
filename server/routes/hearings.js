@@ -1,7 +1,7 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
-const { requireRole } = require('../middleware/rbac');
+const { requireRole, canAccessMatter } = require('../middleware/rbac');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -9,6 +9,7 @@ module.exports = function (sql) {
   // GET /api/hearings/matter/:matterId
   router.get('/matter/:matterId', authenticateToken, async (req, res) => {
     try {
+      if (!(await canAccessMatter(sql, req.user, req.params.matterId))) return res.status(403).json({ error: 'Forbidden' });
       const hearings = await sql`SELECT * FROM hearings WHERE matter_id = ${req.params.matterId} ORDER BY hearing_date ASC`;
       res.json(hearings);
     } catch (err) {
@@ -70,8 +71,13 @@ module.exports = function (sql) {
       return res.status(400).json({ error: 'matter_id, hearing_date, and court_name are required' });
     }
 
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(hearing_date) || Number.isNaN(Date.parse(hearing_date))) {
+      return res.status(400).json({ error: 'hearing_date must be YYYY-MM-DD' });
+    }
+
     const hearing_id = uuidv4();
     try {
+      if (!(await canAccessMatter(sql, req.user, matter_id))) return res.status(403).json({ error: 'Forbidden — not assigned to this case' });
       await sql`
         INSERT INTO hearings (hearing_id, matter_id, hearing_date, hearing_time, court_name, courtroom_number, purpose)
         VALUES (${hearing_id}, ${matter_id}, ${hearing_date}, ${hearing_time || null}, ${court_name}, ${courtroom_number || null}, ${purpose || null})
@@ -113,6 +119,9 @@ module.exports = function (sql) {
 
     params.push(req.params.id);
     try {
+      const existing = await sql`SELECT matter_id FROM hearings WHERE hearing_id = ${req.params.id}`;
+      if (existing.length === 0) return res.status(404).json({ error: 'Hearing not found' });
+      if (!(await canAccessMatter(sql, req.user, existing[0].matter_id))) return res.status(403).json({ error: 'Forbidden — not assigned to this case' });
       const rows = await sql(`UPDATE hearings SET ${setClauses.join(', ')} WHERE hearing_id = $${paramIdx} RETURNING hearing_id`, params);
       if (rows.length === 0) return res.status(404).json({ error: 'Hearing not found' });
       res.json({ message: 'Hearing updated' });

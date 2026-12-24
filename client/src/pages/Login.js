@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { homeFor } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
 
-const INTERNAL_ROLES = ['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'billing', 'reception'];
 
 export default function Login() {
   const navigate = useNavigate();
@@ -23,11 +23,7 @@ export default function Login() {
     setLoading(true);
     try {
       const user = await login(email, password);
-      const isInternal = INTERNAL_ROLES.includes(user.role);
-      const destination = from || (
-        user.role === 'judge' ? '/judge/dashboard' :
-        isInternal ? '/crm' : '/dashboard'
-      );
+      const destination = from || homeFor(user.role);
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -73,7 +69,7 @@ export default function Login() {
 
         <div style={{ textAlign: 'center', marginTop: 20 }}>
           <p style={{ fontSize: 14, color: '#5E6577' }}>
-            Don't have an account? <Link to="/register" style={{ color: '#2A4F85', fontWeight: 600 }}>Create Account</Link>
+            Don't have an account? <Link to="/register" state={from ? { from } : undefined} style={{ color: '#2A4F85', fontWeight: 600 }}>Create Account</Link>
           </p>
           <p style={{ fontSize: 14, color: '#5E6577', marginTop: 8 }}>
             <Link to="/" style={{ color: '#2A4F85' }}>← Back to Home</Link>

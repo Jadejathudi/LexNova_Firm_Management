@@ -134,6 +134,7 @@ export default function CRMBench() {
       await adminFetch(`/admin/bookings/${editingId}`, { method: 'PATCH', body: JSON.stringify(editForm) });
       setEditingId(null);
       loadBookings();
+      adminFetch('/admin/stats').then(setStats).catch(err => setError(err.message));
     } catch (err) {
       alert(err.message);
     } finally {
@@ -222,7 +223,7 @@ export default function CRMBench() {
                       <div style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, color: '#3D6FB0', background: 'rgba(201,168,76,.08)', padding: '3px 8px', borderRadius: 4 }}>{b.booking_ref}</div>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 3, background: sm.bg, color: sm.color }}>{STATUS_LABELS[b.status] || b.status}</span>
                       <div style={{ flex: 1 }}>
-                        <span style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>{b.guest_name || 'Registered User'}</span>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>{b.guest_name || b.client_name || 'Registered User'}</span>
                         {b.guest_phone && <span style={{ fontSize: 12, color: '#64748B', marginLeft: 10 }}>📞 {b.guest_phone}</span>}
                       </div>
                       <button onClick={() => isEditing ? setEditingId(null) : openEdit(b)} style={{

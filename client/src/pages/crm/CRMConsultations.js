@@ -30,7 +30,7 @@ export default function CRMConsultations() {
     setActionMessage('');
     try {
       const session = await api.scheduleConsultationRequest(requestId, { instant_service: true });
-      setActionMessage(`Session created: ${session.meeting_link ? 'Google Meet link generated' : 'Scheduled successfully'}`);
+      setActionMessage(`Session created: ${session.meeting_link ? 'Video meeting link generated' : 'Scheduled successfully'}`);
       loadData();
     } catch (error) {
       console.error('Error scheduling request:', error);

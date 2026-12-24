@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { homeFor, CRM_PAGE_ROLES } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import Logo from './Logo';
@@ -39,21 +40,28 @@ export default function Navbar() {
     { to: '/crm/cases', label: 'Filed Cases' },
   ];
 
-  const partnerLinks = [
+  const staffLinks = [
     { to: '/crm', label: 'Dashboard', exact: true },
     { to: '/crm/matters', label: 'Matters' },
+    { to: '/crm/cases', label: 'Filed Cases' },
     { to: '/crm/clients', label: 'Clients' },
-    ...(['managing_partner', 'advisor'].includes(user.role) ? [{ to: '/crm/team', label: 'Team' }] : []),
-    ...(['managing_partner', 'billing'].includes(user.role) ? [{ to: '/crm/finance', label: 'Finance' }] : []),
+    { to: '/crm/consultations', label: 'Bookings' },
+    { to: '/crm/team', label: 'Team' },
+    { to: '/crm/finance', label: 'Finance' },
+  ].filter(l => (CRM_PAGE_ROLES[l.to] || []).includes(user.role));
+
+  const judgeLinks = [
+    { to: '/judge/dashboard', label: 'My Sessions', exact: true },
+    { to: '/profile', label: 'Profile', exact: true },
   ];
 
-  const links = isInternal
-    ? (user.role.includes('advocate') ? advocateLinks : partnerLinks)
-    : clientLinks;
+  const links = user.role === 'judge'
+    ? judgeLinks
+    : isInternal
+      ? (user.role.includes('advocate') ? advocateLinks : staffLinks)
+      : clientLinks;
 
-  const brandTo = isInternal
-    ? (user.role.includes('advocate') ? '/advocate-dashboard' : '/crm')
-    : '/';
+  const brandTo = isInternal || user.role === 'judge' ? homeFor(user.role) : '/';
 
   return (
     <>
@@ -76,13 +84,13 @@ export default function Navbar() {
         {/* Right side */}
         <div className="navbar-user">
           <Link
-            to={isInternal ? (user.role.includes('advocate') ? '/advocate-dashboard' : '/crm') : '/dashboard'}
+            to={homeFor(user.role)}
             className="notif-badge"
             style={{ color: 'white', textDecoration: 'none' }}
           >
             🔔{notifCount > 0 && <span className="count">{notifCount}</span>}
           </Link>
-          <span className="user-info">{user.full_name}</span>
+          <Link to="/profile" className="user-info" title="My profile" style={{ color: 'inherit', textDecoration: 'none' }}>{user.full_name}</Link>
           <button className="logout-btn" onClick={logout}>Logout</button>
 
           {/* Hamburger (mobile only) */}

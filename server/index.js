@@ -3,6 +3,7 @@ const express = require('express');
 const { sql } = require('./db/client');
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 5001;
 
 // Give auth middleware access to sql so it can validate tokens against live users
@@ -35,6 +36,7 @@ app.use('/api/ai-guide',      require('./routes/aiGuide')(sql));
 app.use('/api/consultations', require('./routes/consultations')(sql));
 app.use('/api/advocates',     require('./routes/advocates')(sql));
 app.use('/api/bench',         require('./routes/bench')(sql));
+app.use('/api/profile',       require('./routes/profile')(sql));
 
 // Health check
 app.get('/api/health', async (req, res) => {
@@ -46,6 +48,26 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+
+// Unknown API routes: JSON 404 instead of Express's HTML page
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: `Not found: ${req.method} ${req.originalUrl}` });
+});
+
+// Final error handler: always JSON, never a stack trace in the response
+// (covers malformed JSON bodies, multer upload errors and anything thrown in a route)
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  let status = err.status || err.statusCode || 500;
+  let message = 'Something went wrong. Please try again.';
+  if (err.type === 'entity.parse.failed') { status = 400; message = 'Request body is not valid JSON'; }
+  else if (err.type === 'entity.too.large') { status = 413; message = 'Request body is too large'; }
+  else if (err.name === 'MulterError') { status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400; message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large' : err.message; }
+  else if (err.message && err.message.startsWith('File type not allowed')) { status = 400; message = err.message; }
+  else if (status < 500 && err.expose !== false && err.message) { message = err.message; }
+  if (status >= 500) console.error(`[${req.method} ${req.originalUrl}]`, err);
+  res.status(status).json({ error: message });
+});
 
 if (require.main === module) {
   app.listen(PORT, () => {

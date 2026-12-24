@@ -2,6 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
+const { insertWithNumber } = require('../lib/numbering');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -53,21 +54,33 @@ module.exports = function (sql) {
       return res.status(400).json({ error: 'matter_id, client_id, amount_base, and due_date are required' });
     }
 
-    const gst_amount = Math.round(amount_base * 0.18 * 100) / 100;
-    const total_amount = amount_base + gst_amount;
+    // JSON may carry the amount as a string; "1000" + 180 would become "1000180"
+    const base = Number(amount_base);
+    if (!Number.isFinite(base) || base <= 0) return res.status(400).json({ error: 'amount_base must be a positive number' });
+    const validBillingTypes = ['per_case', 'milestone', 'retainer', 'flat_fee'];
+    if (billing_type && !validBillingTypes.includes(billing_type)) return res.status(400).json({ error: 'Invalid billing_type' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due_date)) return res.status(400).json({ error: 'due_date must be YYYY-MM-DD' });
+
+    // Work in paise so GST rounding is exact
+    const basePaise = Math.round(base * 100);
+    const gstPaise = Math.round(basePaise * 0.18);
+    const amountBase = basePaise / 100;
+    const gst_amount = gstPaise / 100;
+    const total_amount = (basePaise + gstPaise) / 100;
     const invoice_id = uuidv4();
 
     try {
-      const countRows = await sql`SELECT COUNT(*) as c FROM invoices`;
-      const count = Number(countRows[0].c);
-      const invoice_number = `INV-${new Date().getFullYear()}-${String(count + 1).padStart(4, '0')}`;
+      const caseRows = await sql`SELECT client_id FROM cases WHERE matter_id = ${matter_id}`;
+      if (caseRows.length === 0) return res.status(404).json({ error: 'Case not found' });
+      if (caseRows[0].client_id !== client_id) return res.status(400).json({ error: 'client_id does not match the case' });
 
-      await sql`
+      const invoice_number = await insertWithNumber(sql, 'invoice', (number) => sql`
         INSERT INTO invoices (invoice_id, matter_id, client_id, invoice_number, amount_base, gst_amount, total_amount, billing_type, status, due_date)
-        VALUES (${invoice_id}, ${matter_id}, ${client_id}, ${invoice_number}, ${amount_base}, ${gst_amount}, ${total_amount}, ${billing_type || 'per_case'}, 'draft', ${due_date})
-      `;
+        VALUES (${invoice_id}, ${matter_id}, ${client_id}, ${number}, ${amountBase}, ${gst_amount}, ${total_amount}, ${billing_type || 'per_case'}, 'draft', ${due_date})
+      `);
       res.status(201).json({ invoice_id, invoice_number, total_amount });
     } catch (err) {
+      console.error('[Create invoice]', err.message);
       res.status(500).json({ error: err.message });
     }
   });

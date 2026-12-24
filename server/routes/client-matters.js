@@ -1,20 +1,14 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
-const { put } = require('@vercel/blob');
+const { uploadBlob } = require('../lib/blob');
 const multer = require('multer');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessLightMatter } = require('../middleware/rbac');
+const { insertWithNumber } = require('../lib/numbering');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 const INELIGIBLE_FOR_CONVERSION = ['tax', 'immigration', 'bench'];
-
-async function generateMatterRef(sql) {
-  const year = new Date().getFullYear();
-  const countRows = await sql`SELECT COUNT(*) as c FROM matters`;
-  const count = Number(countRows[0].c);
-  return `M-${year}-${String(count + 1).padStart(4, '0')}`;
-}
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -43,14 +37,13 @@ module.exports = function (sql) {
       }
 
       const matter_id = uuidv4();
-      const matter_ref = await generateMatterRef(sql);
 
-      await sql`
+      const matter_ref = await insertWithNumber(sql, 'matter', (ref) => sql`
         INSERT INTO matters (matter_id, matter_ref, client_id, user_id, matter_type, title, status, brief, vertical_data, consultation_id, bench_booking_id, created_by)
-        VALUES (${matter_id}, ${matter_ref}, ${resolvedClientId}, ${resolvedUserId || null}, ${matter_type}, ${title}, 'open',
+        VALUES (${matter_id}, ${ref}, ${resolvedClientId}, ${resolvedUserId || null}, ${matter_type}, ${title}, 'open',
                 ${brief || null}, ${vertical_data ? JSON.stringify(vertical_data) : null},
                 ${consultation_id || null}, ${bench_booking_id || null}, ${user_id})
-      `;
+      `);
 
       if (advocate_user_id) {
         await sql`INSERT INTO matter_advocates (id, matter_id, advocate_id) VALUES (${uuidv4()}, ${matter_id}, ${advocate_user_id})`;
@@ -235,16 +228,11 @@ module.exports = function (sql) {
       const { court_name, opposing_party, urgency } = req.body;
 
       const case_id = uuidv4();
-      const year = new Date().getFullYear();
-      const countRows = await sql`SELECT COUNT(*) as c FROM cases`;
-      const count = Number(countRows[0].c);
-      const matter_number = `CC-${year}-${String(count + 1).padStart(4, '0')}`;
-
-      await sql`
+      const matter_number = await insertWithNumber(sql, 'case', (number) => sql`
         INSERT INTO cases (matter_id, matter_number, client_id, matter_type, title, description, status, court_name, opposing_party, urgency)
-        VALUES (${case_id}, ${matter_number}, ${matter.client_id}, ${matter.matter_type}, ${matter.title},
+        VALUES (${case_id}, ${number}, ${matter.client_id}, ${matter.matter_type}, ${matter.title},
                 ${matter.brief || null}, 'intake', ${court_name || null}, ${opposing_party || null}, ${urgency || 'standard'})
-      `;
+      `);
 
       await sql`UPDATE matters SET case_id = ${case_id}, updated_at = NOW() WHERE matter_id = ${req.params.id}`;
 
@@ -265,6 +253,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ case_id, matter_number });
     } catch (err) {
+      console.error('[Convert to case]', err.message);
       res.status(500).json({ error: err.message });
     }
   });
@@ -381,7 +370,7 @@ module.exports = function (sql) {
       const { originalname, buffer, size } = req.file;
       const blobName = `matters/${req.params.id}/${Date.now()}_${originalname}`;
 
-      const blob = await put(blobName, buffer, { access: 'public' });
+      const blob = await uploadBlob(blobName, buffer, { contentType: req.file.mimetype });
 
       const doc_id = uuidv4();
       await sql`
@@ -392,7 +381,9 @@ module.exports = function (sql) {
       res.status(201).json({ doc_id, filename: originalname, blob_url: blob.url, size_bytes: size });
     } catch (err) {
       console.error('[POST /matters/:id/documents]', err.message);
-      res.status(500).json({ error: err.message });
+      if (err.status === 503) return res.status(503).json({ error: err.message });
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') return res.status(504).json({ error: 'File storage did not respond. Please try again.' });
+      res.status(500).json({ error: 'Upload failed' });
     }
   });
 

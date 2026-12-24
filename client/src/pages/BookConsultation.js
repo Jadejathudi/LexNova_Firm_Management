@@ -71,13 +71,14 @@ export default function BookConsultation() {
     }
   }, [advocateId, navigate]);
 
-  // Redirect to register if not authenticated (first-time users go to sign-up, not login)
+  // Only signed-in users can book; sign-in returns them to this page
   useEffect(() => {
     if (!authLoading && advocateId && !user) {
-      navigate('/register', {
+      navigate('/login', {
+        replace: true,
         state: {
           from: location.pathname + location.search,
-          message: 'Create a free account to book your consultation',
+          message: 'Sign in to book your consultation',
         },
       });
     }
@@ -91,6 +92,10 @@ export default function BookConsultation() {
         client_name: prev.client_name || user.full_name || '',
         client_email: prev.client_email || user.email || '',
       }));
+      // The saved session has no phone number, so read it from the account
+      api.getMe()
+        .then(me => setForm(prev => ({ ...prev, client_phone: prev.client_phone || me.phone || '' })))
+        .catch(() => {});
     }
   }, [user]);
 
@@ -198,7 +203,7 @@ export default function BookConsultation() {
                 <div style={{ fontWeight: 700, color: '#1D4ED8', fontSize: '15px', marginBottom: '4px' }}>📹 Your Video Meeting Room</div>
                 <div style={{ fontSize: '12px', color: '#3B82F6', marginBottom: '14px', lineHeight: 1.6 }}>
                   📅 Please join on <strong>{form.preferred_date ? new Date(form.preferred_date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</strong> at <strong>{form.preferred_time}</strong><br />
-                  Sign in with your own Google account to enter the meeting.
+                  Opens in Jitsi Meet. The first person to join may be asked to sign in.
                 </div>
                 <a
                   href={booking.meeting_link}
@@ -420,7 +425,7 @@ export default function BookConsultation() {
                 </div>
                 {form.consultation_mode === 'video' && (
                   <div style={{ marginTop: '10px', padding: '10px 14px', background: '#EFF6FF', borderRadius: '8px', fontSize: '12px', color: '#1D4ED8', lineHeight: 1.5 }}>
-                    📹 A video meeting room is created instantly on booking. Use your Google account to sign in and join — no Clear Case login needed inside the meeting.
+                    📹 A video meeting room is created instantly on booking. It opens in Jitsi Meet — no Clear Case login needed inside the meeting.
                   </div>
                 )}
               </div>

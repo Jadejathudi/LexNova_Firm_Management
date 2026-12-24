@@ -2,6 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessMatter } = require('../middleware/rbac');
+const { insertWithNumber } = require('../lib/numbering');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -109,20 +110,21 @@ module.exports = function (sql) {
 
     const matter_id = uuidv4();
     try {
-      const year = new Date().getFullYear();
-      const countRows = await sql`SELECT COUNT(*) as c FROM cases`;
-      const count = Number(countRows[0].c);
-      const matter_number = `CC-${year}-${String(count + 1).padStart(4, '0')}`;
-
-      await sql`
+      const matter_number = await insertWithNumber(sql, 'case', (number) => sql`
         INSERT INTO cases (matter_id, matter_number, client_id, matter_type, title, description, status, court_name, opposing_party, urgency)
-        VALUES (${matter_id}, ${matter_number}, ${client_id}, ${matter_type}, ${title}, ${description || null}, 'intake', ${court_name || null}, ${opposing_party || null}, ${urgency || 'standard'})
-      `;
+        VALUES (${matter_id}, ${number}, ${client_id}, ${matter_type}, ${title}, ${description || null}, 'intake', ${court_name || null}, ${opposing_party || null}, ${urgency || 'standard'})
+      `);
+
+      if (req.user.role === 'senior_advocate') {
+        // The creating advocate leads the case, so they keep access to it
+        await sql`INSERT INTO matter_assignments (assignment_id, matter_id, advocate_id, role_on_matter, assigned_by) VALUES (${uuidv4()}, ${matter_id}, ${req.user.user_id}, 'lead_senior', ${req.user.user_id})`;
+      }
 
       await sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, resource_id, ip_address) VALUES (${uuidv4()}, ${req.user.user_id}, 'CREATE_CASE', 'case', ${matter_id}, ${req.ip})`;
 
       res.status(201).json({ matter_id, matter_number });
     } catch (err) {
+      console.error('[Create case]', err.message);
       res.status(500).json({ error: err.message });
     }
   });
@@ -188,6 +190,9 @@ module.exports = function (sql) {
     if (!validStatuses.includes(status)) return res.status(400).json({ error: 'Invalid status' });
 
     try {
+      if (!(await canAccessMatter(sql, req.user, req.params.id))) {
+        return res.status(403).json({ error: 'Forbidden — not assigned to this case' });
+      }
       const rows = await sql`UPDATE cases SET status = ${status}, updated_at = NOW() WHERE matter_id = ${req.params.id} RETURNING matter_id`;
       if (rows.length === 0) return res.status(404).json({ error: 'Case not found' });
 
@@ -217,9 +222,23 @@ module.exports = function (sql) {
   router.post('/:id/assign', authenticateToken, requireRole('managing_partner', 'senior_advocate'), async (req, res) => {
     const { advocate_id, role_on_matter } = req.body;
     if (!advocate_id || !role_on_matter) return res.status(400).json({ error: 'advocate_id and role_on_matter required' });
+    if (!['lead_senior', 'supporting_senior', 'junior'].includes(role_on_matter)) {
+      return res.status(400).json({ error: 'role_on_matter must be lead_senior, supporting_senior or junior' });
+    }
 
     const assignment_id = uuidv4();
     try {
+      const caseRows = await sql`SELECT matter_id FROM cases WHERE matter_id = ${req.params.id}`;
+      if (caseRows.length === 0) return res.status(404).json({ error: 'Case not found' });
+      if (!(await canAccessMatter(sql, req.user, req.params.id))) {
+        return res.status(403).json({ error: 'Forbidden — not assigned to this case' });
+      }
+      const userRows = await sql`SELECT role FROM users WHERE user_id = ${advocate_id} AND is_active = 1`;
+      if (userRows.length === 0 || !['senior_advocate', 'junior_advocate', 'managing_partner', 'advisor'].includes(userRows[0].role)) {
+        return res.status(400).json({ error: 'advocate_id must be an active advocate' });
+      }
+      const dup = await sql`SELECT assignment_id FROM matter_assignments WHERE matter_id = ${req.params.id} AND advocate_id = ${advocate_id} AND is_active = 1`;
+      if (dup.length > 0) return res.status(409).json({ error: 'Advocate is already assigned to this case' });
       await sql`INSERT INTO matter_assignments (assignment_id, matter_id, advocate_id, role_on_matter, assigned_by) VALUES (${assignment_id}, ${req.params.id}, ${advocate_id}, ${role_on_matter}, ${req.user.user_id})`;
       res.status(201).json({ assignment_id });
     } catch (err) {

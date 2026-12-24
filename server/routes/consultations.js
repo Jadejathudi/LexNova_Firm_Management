@@ -1,10 +1,38 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
+const { requireRole } = require('../middleware/rbac');
+const { insertWithNumber } = require('../lib/numbering');
+
+const DESK_ROLES = ['managing_partner', 'advisor', 'reception'];
+const REQUEST_STATUSES = ['pending', 'accepted', 'declined', 'completed'];
 const { generateMeetUrl } = require('../googleCalendar');
+
+// Types the matters table accepts for a consultation ('bench' is reserved for Bench bookings)
+const MATTER_TYPES = ['corporate', 'tax', 'immigration', 'criminal', 'civil', 'family', 'real_estate'];
+
+// The booking form also offers "Other". File those (and anything unknown) as civil,
+// and keep what the client chose at the top of the brief.
+function matterFieldsFor(bookedType, brief) {
+  const type = String(bookedType).trim().toLowerCase();
+  if (MATTER_TYPES.includes(type)) return { type, brief: brief || null };
+  return { type: 'civil', brief: `[Booked as: ${String(bookedType).trim()}]${brief ? ' ' + brief : ''}` };
+}
 
 module.exports = function (sql) {
   const router = express.Router();
+
+  // True when the caller is the advocate behind this advocate_id
+  async function isOwnAdvocate(user, advocateId) {
+    if (!advocateId) return false;
+    const rows = await sql`SELECT advocate_id FROM advocates WHERE advocate_id = ${advocateId} AND user_id = ${user.user_id}`;
+    return rows.length > 0;
+  }
+
+  // Front desk (partner/advisor/reception) or the advocate themself
+  async function canManageAdvocate(user, advocateId) {
+    return DESK_ROLES.includes(user.role) || isOwnAdvocate(user, advocateId);
+  }
 
   function normalizeTimeString(time) {
     if (!time) return null;
@@ -70,7 +98,7 @@ module.exports = function (sql) {
   });
 
   // GET /requests
-  router.get('/requests', async (req, res) => {
+  router.get('/requests', authenticateToken, requireRole(...DESK_ROLES), async (req, res) => {
     try {
       const requests = await sql`
         SELECT cr.*, a.city, a.state,
@@ -86,8 +114,9 @@ module.exports = function (sql) {
   });
 
   // GET /requests/:advocateId
-  router.get('/requests/:advocateId', async (req, res) => {
+  router.get('/requests/:advocateId', authenticateToken, async (req, res) => {
     try {
+      if (!(await canManageAdvocate(req.user, req.params.advocateId))) return res.status(403).json({ error: 'Forbidden' });
       const requests = await sql`SELECT * FROM consultation_requests WHERE advocate_id = ${req.params.advocateId} ORDER BY submitted_at DESC`;
       res.json(requests);
     } catch (err) {
@@ -130,9 +159,6 @@ module.exports = function (sql) {
 
       // Auto-create a lightweight matter linked to this consultation
       try {
-        const year = new Date().getFullYear();
-        const countRows = await sql`SELECT COUNT(*) as c FROM matters`;
-        const matterRef = `M-${year}-${String(Number(countRows[0].c) + 1).padStart(4, '0')}`;
         const matterId = uuidv4();
 
         let clientId = null;
@@ -142,10 +168,11 @@ module.exports = function (sql) {
         }
 
         if (clientId) {
-          await sql`
+          const { type: matterType, brief: matterBrief } = matterFieldsFor(matter_type, brief);
+          await insertWithNumber(sql, 'matter', (matterRef) => sql`
             INSERT INTO matters (matter_id, matter_ref, client_id, user_id, matter_type, title, status, brief, consultation_id, created_by)
-            VALUES (${matterId}, ${matterRef}, ${clientId}, ${req.user.user_id}, ${matter_type}, ${'Consultation: ' + (brief?.slice(0, 80) || matter_type)}, 'open', ${brief || null}, ${requestId}, ${req.user.user_id})
-          `;
+            VALUES (${matterId}, ${matterRef}, ${clientId}, ${req.user.user_id}, ${matterType}, ${'Consultation: ' + (brief?.slice(0, 80) || matter_type)}, 'open', ${matterBrief}, ${requestId}, ${req.user.user_id})
+          `);
 
           const advUserRows = await sql`SELECT user_id FROM advocates WHERE advocate_id = ${advocate_id}`;
           if (advUserRows.length > 0) {
@@ -164,9 +191,13 @@ module.exports = function (sql) {
   });
 
   // PUT /requests/:requestId
-  router.put('/requests/:requestId', async (req, res) => {
+  router.put('/requests/:requestId', authenticateToken, async (req, res) => {
     const { status } = req.body;
+    if (!REQUEST_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
     try {
+      const existing = await sql`SELECT advocate_id FROM consultation_requests WHERE request_id = ${req.params.requestId}`;
+      if (existing.length === 0) return res.status(404).json({ error: 'Consultation request not found' });
+      if (!(await canManageAdvocate(req.user, existing[0].advocate_id))) return res.status(403).json({ error: 'Forbidden' });
       const rows = await sql`UPDATE consultation_requests SET status = ${status}, updated_at = NOW() WHERE request_id = ${req.params.requestId} RETURNING request_id`;
       if (rows.length === 0) return res.status(404).json({ error: 'Consultation request not found' });
       res.json({ message: 'Updated successfully' });
@@ -176,7 +207,7 @@ module.exports = function (sql) {
   });
 
   // GET /sessions
-  router.get('/sessions', async (req, res) => {
+  router.get('/sessions', authenticateToken, requireRole(...DESK_ROLES), async (req, res) => {
     try {
       const sessions = await sql`
         SELECT cs.*, u.full_name as advocate_name
@@ -192,8 +223,9 @@ module.exports = function (sql) {
   });
 
   // GET /sessions/:advocateId
-  router.get('/sessions/:advocateId', async (req, res) => {
+  router.get('/sessions/:advocateId', authenticateToken, async (req, res) => {
     try {
+      if (!(await canManageAdvocate(req.user, req.params.advocateId))) return res.status(403).json({ error: 'Forbidden' });
       const sessions = await sql`
         SELECT cs.*, u.full_name as advocate_name
         FROM consultation_sessions cs
@@ -209,14 +241,63 @@ module.exports = function (sql) {
   });
 
   // POST /sessions
-  router.post('/sessions', async (req, res) => {
+  router.post('/sessions', authenticateToken, async (req, res) => {
     const { advocate_id, client_name, client_phone, client_email, scheduled_date, scheduled_time, duration_minutes, session_mode, notes, request_id } = req.body;
     if (!advocate_id || !client_name || !client_phone) return res.status(400).json({ error: 'Advocate, client name, and phone are required' });
+    if (!scheduled_date || !/^\d{4}-\d{2}-\d{2}$/.test(scheduled_date) || !normalizeTimeString(scheduled_time)) {
+      return res.status(400).json({ error: 'Valid scheduled_date (YYYY-MM-DD) and scheduled_time are required' });
+    }
+    if (session_mode && !['video', 'phone', 'office'].includes(session_mode)) return res.status(400).json({ error: 'Invalid session_mode' });
     try {
+      if (!(await canManageAdvocate(req.user, advocate_id))) return res.status(403).json({ error: 'Forbidden' });
+      if (!(await isSlotAvailable(advocate_id, scheduled_date, scheduled_time, duration_minutes || 30))) {
+        return res.status(409).json({ error: 'This time slot is already booked for the advocate.' });
+      }
       const session = await createSessionRecord({ request_id, advocate_id, client_name, client_phone, client_email, scheduled_date, scheduled_time, duration_minutes, session_mode, notes });
       res.status(201).json({ ...session, message: 'Session created successfully' });
     } catch (err) {
       res.status(500).json({ error: err.message || 'Failed to create session' });
+    }
+  });
+
+  // POST /requests/:requestId/schedule — front desk creates the session for a request at its requested time
+  router.post('/requests/:requestId/schedule', authenticateToken, async (req, res) => {
+    try {
+      const rows = await sql`SELECT * FROM consultation_requests WHERE request_id = ${req.params.requestId}`;
+      if (rows.length === 0) return res.status(404).json({ error: 'Consultation request not found' });
+      const request = rows[0];
+      if (!(await canManageAdvocate(req.user, request.advocate_id))) return res.status(403).json({ error: 'Forbidden' });
+
+      const existing = await sql`
+        SELECT * FROM consultation_sessions
+        WHERE request_id = ${request.request_id} AND status NOT IN ('cancelled')
+        LIMIT 1
+      `;
+      if (existing.length > 0) return res.status(409).json({ error: 'A session already exists for this request', session: existing[0] });
+
+      if (!request.preferred_date || !normalizeTimeString(request.preferred_time)) {
+        return res.status(400).json({ error: 'The request has no valid preferred date and time' });
+      }
+      if (!(await isSlotAvailable(request.advocate_id, request.preferred_date, request.preferred_time, 30))) {
+        return res.status(409).json({ error: 'The requested time is no longer free for this advocate' });
+      }
+
+      const session = await createSessionRecord({
+        request_id: request.request_id,
+        advocate_id: request.advocate_id,
+        client_name: request.client_name,
+        client_phone: request.client_phone,
+        scheduled_date: request.preferred_date,
+        scheduled_time: request.preferred_time,
+        duration_minutes: 30,
+        session_mode: request.preferred_mode || 'video',
+        notes: request.brief,
+      });
+      await sql`UPDATE consultation_requests SET status = 'accepted', updated_at = NOW() WHERE request_id = ${request.request_id}`;
+      res.status(201).json({ ...session, message: 'Session scheduled' });
+    } catch (err) {
+      console.error('POST /consultations/requests/:id/schedule:', err);
+      res.status(500).json({ error: 'Failed to schedule session' });
     }
   });
 
@@ -231,7 +312,16 @@ module.exports = function (sql) {
         WHERE cs.session_id = ${req.params.sessionId}
       `;
       if (rows.length === 0) return res.status(404).json({ error: 'Session not found' });
-      res.json(rows[0]);
+      const session = rows[0];
+
+      let allowed = DESK_ROLES.includes(req.user.role) || (await isOwnAdvocate(req.user, session.advocate_id));
+      if (!allowed && session.request_id) {
+        const owner = await sql`SELECT user_id FROM consultation_requests WHERE request_id = ${session.request_id}`;
+        allowed = owner.length > 0 && owner[0].user_id === req.user.user_id;
+      }
+      if (!allowed) return res.status(403).json({ error: 'Forbidden' });
+
+      res.json(session);
     } catch (err) {
       res.status(500).json({ error: 'Failed to fetch session' });
     }

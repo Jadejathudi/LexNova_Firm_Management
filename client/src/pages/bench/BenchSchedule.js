@@ -46,7 +46,7 @@ export default function BenchSchedule() {
   useEffect(() => {
     // Enforce login requirement
     if (!token) {
-      navigate('/login', { state: { from: `/bench/schedule/${judgeId}` } });
+      navigate('/login', { replace: true, state: { from: `/bench/schedule/${judgeId}`, message: 'Sign in to book a judge session' } });
       return;
     }
 
@@ -83,10 +83,7 @@ export default function BenchSchedule() {
         preferred_slot: form.selected_slot,
         session_format: form.session_format,
       };
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
       
       const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
       const res = await fetch(`${API_BASE}/bench/bookings`, {
@@ -95,6 +92,13 @@ export default function BenchSchedule() {
         body: JSON.stringify(payload),
       });
       
+      if (res.status === 401) {
+        // Session expired: sign in again and come back here
+        localStorage.removeItem('clearcase_token');
+        localStorage.removeItem('clearcase_user');
+        navigate('/login', { replace: true, state: { from: `/bench/schedule/${judgeId}`, message: 'Your session has expired. Sign in to finish booking.' } });
+        return;
+      }
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Booking failed');
@@ -129,14 +133,6 @@ export default function BenchSchedule() {
 
   const t = TIERS[judge.tier] || TIERS.junior;
   const isFull = judge.slots_left === 0;
-
-  const inputStyle = {
-    background: C.charcoalMid, border: `1px solid ${C.border}`, borderRadius: 3,
-    padding: '11px 14px', fontSize: 14, width: '100%', fontFamily: "'Jost',sans-serif",
-    outline: 'none', color: C.parchment,
-  };
-
-  const labelStyle = { fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.1em', display: 'block', marginBottom: 6 };
 
   return (
     <div style={{ fontFamily: "'Jost',sans-serif", background: C.ink, color: C.parchment, minHeight: '100vh' }}>
@@ -268,28 +264,6 @@ export default function BenchSchedule() {
               Note: You do not upload documents at this stage. The intake team collects all information from you on the call and prepares the case brief for the judge.
             </p>
           </div>
-
-          {/* 5. Details — only if not logged in */}
-          {!token && (
-            <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 4, padding: 20, marginBottom: 14 }}>
-              <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 15, color: C.parchment, marginBottom: 12 }}>5. Your details</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
-                <div>
-                  <label style={labelStyle}>Full Name *</label>
-                  <input value={form.guest_name} onChange={e => setF({ guest_name: e.target.value })} placeholder="Your full name" style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>Mobile Number *</label>
-                  <input value={form.guest_phone} onChange={e => setF({ guest_phone: e.target.value })} placeholder="+91 XXXXX XXXXX" style={inputStyle} />
-                </div>
-              </div>
-              <div>
-                <label style={labelStyle}>Email (optional)</label>
-                <input value={form.guest_email} onChange={e => setF({ guest_email: e.target.value })} placeholder="your@email.com" style={inputStyle} />
-              </div>
-              <p style={{ fontSize: 11, color: C.gray, marginTop: 10, lineHeight: 1.5 }}>Your mobile number is how the intake team will reach you to schedule the call.</p>
-            </div>
-          )}
 
           {/* Consent */}
           <div style={{ background: 'rgba(196,152,42,.06)', border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: 14, marginBottom: 16 }}>

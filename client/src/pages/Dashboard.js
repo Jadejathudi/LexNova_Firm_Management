@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { StatTile, QuickAction, Skeleton, Section, greeting as greet } from '../components/ui';
 
 const STATUS_BADGE = {
   intake: 'badge-draft', active: 'badge-active', hearing_pending: 'badge-pending',
@@ -40,11 +41,9 @@ export default function Dashboard() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="loading">Loading your dashboard…</div>;
+  if (loading) return <div className="dashboard page-with-nav"><Section><Skeleton lines={5} /></Section></div>;
   if (!data) return <div className="loading">Unable to load dashboard</div>;
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const matters = data.matters || [];
   const consultationRequests = data.consultation_requests || [];
   const consultationSessions = data.consultation_sessions || [];
@@ -57,11 +56,27 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard page-with-nav">
-      <div className="greeting">{greeting}, {user?.full_name?.split(' ')[0]} 👋</div>
-      <div className="sub-greeting">
+      <div className="ui-hero rise">
+        <div className="eyebrow">Your legal desk</div>
+        <h1>{greet()}, {user?.full_name?.split(' ')[0]}</h1>
+        <p>
         {activeCount > 0 ? `${activeCount} active case${activeCount !== 1 ? 's' : ''}` : 'No active cases'}
         {pendingConsultations > 0 && ` · ${pendingConsultations} pending consultation${pendingConsultations !== 1 ? 's' : ''}`}
         {upcomingHearings.length > 0 && ` · Next hearing: ${new Date(String(upcomingHearings[0].hearing_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
+        </p>
+      </div>
+
+      <div className="ui-stat-grid">
+        <StatTile label="Active cases" value={activeCount} icon="⚖" delay={0} onClick={() => navigate('/matters')} />
+        <StatTile label="Appointments" value={consultationSessions.filter(x => x.status === 'scheduled').length} icon="📅" delay={60} />
+        <StatTile label="Upcoming hearings" value={upcomingHearings.length} icon="🏛" delay={120} />
+        <StatTile label="Pending invoices" value={pendingInvoices.length} icon="💰" tone={pendingInvoices.length ? 'warn' : 'blue'} delay={180} />
+      </div>
+
+      <div className="ui-quick-grid">
+        <QuickAction icon="🔍" label="Find an advocate" sub="Browse by practice area" onClick={() => navigate('/advocates')} delay={60} />
+        <QuickAction icon="⚖" label="The Bench" sub="Opinion from a retired judge" onClick={() => navigate('/bench')} delay={120} />
+        <QuickAction icon="👤" label="My profile" sub="Contact details and password" onClick={() => navigate('/profile')} delay={180} />
       </div>
 
       {pendingInvoices.length > 0 && (
@@ -117,7 +132,7 @@ export default function Dashboard() {
                             📅 Please join on <strong>{formatDate(session.scheduled_date)}</strong> at <strong>{formatTime12h(session.scheduled_time)}</strong>
                           </div>
                           <div style={{ fontSize: '11px', color: '#3B82F6', marginTop: '2px' }}>
-                            Sign in with your Google account to enter the meeting
+                            Opens in Jitsi Meet. The first person to join may be asked to sign in.
                           </div>
                         </div>
                         <a
@@ -126,7 +141,7 @@ export default function Dashboard() {
                           rel="noreferrer"
                           style={{ padding: '9px 18px', background: '#1A73E8', color: '#fff', borderRadius: '8px', fontWeight: 700, fontSize: '13px', textDecoration: 'none', whiteSpace: 'nowrap' }}
                         >
-                          Join Meet →
+                          Join Meeting →
                         </a>
                       </div>
                       <div style={{ padding: '8px 14px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', letterSpacing: '0.02em' }}>

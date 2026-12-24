@@ -46,7 +46,7 @@ module.exports = function (sql) {
   });
 
   // GET /api/users/advocates
-  router.get('/advocates', authenticateToken, async (req, res) => {
+  router.get('/advocates', authenticateToken, requireRole('managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'reception'), async (req, res) => {
     try {
       const advocates = await sql`
         SELECT user_id, full_name, email, phone, role

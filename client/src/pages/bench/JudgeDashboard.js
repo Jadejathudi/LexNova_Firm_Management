@@ -221,6 +221,12 @@ export default function JudgeDashboard() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <Link
+            to="/profile"
+            style={{ padding: '9px 18px', background: C.gold, border: `1px solid ${C.gold}`, borderRadius: 4, color: C.ink, fontSize: 12, fontWeight: 700, textDecoration: 'none' }}
+          >
+            My Profile
+          </Link>
           <button
             onClick={handleLogout}
             style={{ padding: '9px 18px', background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 4, color: C.gray, fontSize: 12, cursor: 'pointer', fontWeight: 600 }}

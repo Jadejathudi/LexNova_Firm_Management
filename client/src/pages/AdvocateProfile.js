@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
 
 const NAVY = '#1C2A40';
@@ -44,6 +45,12 @@ export default function AdvocateProfile() {
   const [earnings, setEarnings] = useState({ total_earnings: 0, total_sessions: 0, avg_session_length: 0 });
   const [earningsPeriod, setEarningsPeriod] = useState('month');
 
+  const { user } = useAuth();
+  // Earnings are private: only the advocate themself and partners/advisors see them
+  const canSeeEarnings = Boolean(user && advocate && (
+    ['managing_partner', 'advisor'].includes(user.role) || user.user_id === advocate.user_id
+  ));
+
   const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   useEffect(() => {
@@ -53,9 +60,12 @@ export default function AdvocateProfile() {
   useEffect(() => {
     if (id) {
       fetchAvailability();
-      fetchEarnings(earningsPeriod);
     }
-  }, [id, earningsPeriod]);
+  }, [id]);
+
+  useEffect(() => {
+    if (id && canSeeEarnings) fetchEarnings(earningsPeriod);
+  }, [id, earningsPeriod, canSeeEarnings]);
 
   const fetchAdvocate = async () => {
     try {
@@ -142,10 +152,12 @@ export default function AdvocateProfile() {
             <h1 style={{ color: WHITE, fontSize: '28px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '4px' }}>{displayName}</h1>
             <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '16px' }}>{a.experience_years} years experience • {a.city}, {a.state}</p>
           </div>
+          {a.review_count > 0 && (
           <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
             <div style={{ color: GOLD, fontSize: '20px', fontWeight: 600 }}>{renderStars(a.rating)} {Number(a.rating || 0).toFixed(1)}</div>
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px' }}>{a.review_count || 0} reviews</div>
+            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px' }}>{a.review_count} review{a.review_count === 1 ? '' : 's'}</div>
           </div>
+          )}
         </div>
       </div>
 
@@ -159,17 +171,21 @@ export default function AdvocateProfile() {
                 <div style={{ fontSize: '22px', fontWeight: 800, color: NAVY }}>{a.experience_years}</div>
                 <div style={{ fontSize: '12px', color: GRAY }}>Years experience</div>
               </div>
+              {(a.languages || []).length > 0 && (
               <div>
-                <div style={{ fontSize: '22px', fontWeight: 800, color: NAVY }}>{(a.languages || []).length}</div>
-                <div style={{ fontSize: '12px', color: GRAY }}>Languages</div>
+                <div style={{ fontSize: '22px', fontWeight: 800, color: NAVY }}>{a.languages.length}</div>
+                <div style={{ fontSize: '12px', color: GRAY }}>{a.languages.length === 1 ? 'Language' : 'Languages'}</div>
               </div>
+              )}
             </div>
           </div>
 
           <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB' }}>
             <h3 style={{ color: NAVY, fontSize: '16px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>Credentials</h3>
             <div style={{ fontSize: '13px', color: GRAY, marginBottom: '8px' }}>🏛 Bar No: {a.bar_number || 'N/A'}</div>
-            <div style={{ fontSize: '13px', color: GRAY, marginBottom: '14px' }}>🗣 {(a.languages || []).join(' · ') || 'English'}</div>
+            {(a.languages || []).length > 0 && (
+              <div style={{ fontSize: '13px', color: GRAY, marginBottom: '14px' }}>🗣 {a.languages.join(' · ')}</div>
+            )}
             <div style={{ padding: '12px', background: '#F3F4F6', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span style={{ fontSize: '18px' }}>✅</span>
               <span style={{ fontSize: '13px', fontWeight: 600, color: NAVY }}>Clear Case Verified Advocate</span>
@@ -219,6 +235,7 @@ export default function AdvocateProfile() {
             </div>
           </div>
 
+          {canSeeEarnings && (
           <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB', marginBottom: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <div>
@@ -246,6 +263,7 @@ export default function AdvocateProfile() {
               </div>
             </div>
           </div>
+          )}
 
           <div style={{ background: WHITE, borderRadius: '14px', padding: '20px', border: '1px solid #E5E7EB', marginTop: '16px' }}>
             <div style={{ fontSize: '13px', fontWeight: 700, color: NAVY, marginBottom: '14px' }}>Availability this week</div>

@@ -19,7 +19,7 @@ import SecureMessaging from './pages/SecureMessaging';
 import Profile from './pages/Profile';
 import AdvocateDashboard from './pages/AdvocateDashboard';
 import CRMLayout from './pages/crm/CRMLayout';
-import CRMDashboardPage from './pages/crm/CRMDashboardPage';
+import CRMHome from './pages/crm/CRMHome';
 import CRMMatters from './pages/crm/CRMMatters';
 import CRMCases from './pages/crm/CRMCases';
 import CRMClients from './pages/crm/CRMClients';
@@ -50,6 +50,7 @@ import JudgeLogin from './pages/bench/JudgeLogin';
 import JudgeDashboard from './pages/bench/JudgeDashboard';
 import JudgeSessionDetails from './pages/bench/JudgeSessionDetails';
 import CRMBench from './pages/crm/CRMBench';
+import { homeFor, CRM_PAGE_ROLES } from './utils/roleHome';
 import './App.css';
 
 function PrivateRoute({ children }) {
@@ -62,8 +63,7 @@ function ClientRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="loading">Loading...</div>;
   if (!user) return <Navigate to="/login" />;
-  if (user.role === 'judge') return <Navigate to="/judge/dashboard" />;
-  if (user.role !== 'client') return <Navigate to="/crm" />;
+  if (user.role !== 'client') return <Navigate to={homeFor(user.role)} replace />;
   return children;
 }
 
@@ -76,11 +76,25 @@ function InternalRoute({ children }) {
   return children;
 }
 
+// Guards a CRM page by role; other roles go to their own home page
+function CrmPage({ path, children }) {
+  const { user } = useAuth();
+  const allowed = CRM_PAGE_ROLES[path];
+  if (allowed && user && !allowed.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
+  return children;
+}
+
+function RoleOnly({ roles, children }) {
+  const { user } = useAuth();
+  if (user && !roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
+  return children;
+}
+
 function JudgeRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="loading">Loading...</div>;
   if (!user) return <Navigate to="/login" />;
-  if (user.role !== 'judge') return <Navigate to="/login" />;
+  if (user.role !== 'judge') return <Navigate to={homeFor(user.role)} replace />;
   return children;
 }
 
@@ -146,7 +160,7 @@ function AppRoutes() {
         <ClientRoute><ClientLayout><Dashboard /></ClientLayout></ClientRoute>
       } />
       <Route path="/advocate-dashboard" element={
-        <PrivateRoute><ClientLayout><AdvocateDashboard /></ClientLayout></PrivateRoute>
+        <PrivateRoute><RoleOnly roles={['senior_advocate', 'junior_advocate']}><ClientLayout><AdvocateDashboard /></ClientLayout></RoleOnly></PrivateRoute>
       } />
       <Route path="/consultation/:id" element={
         <PrivateRoute><ClientLayout><ConsultationDetails /></ClientLayout></PrivateRoute>
@@ -161,30 +175,30 @@ function AppRoutes() {
         <PrivateRoute><ClientLayout><DocumentVault /></ClientLayout></PrivateRoute>
       } />
       <Route path="/chat" element={
-        <PrivateRoute><ClientLayout><SecureMessaging /></ClientLayout></PrivateRoute>
+        <PrivateRoute><RoleOnly roles={['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge', 'client']}><ClientLayout><SecureMessaging /></ClientLayout></RoleOnly></PrivateRoute>
       } />
       <Route path="/profile" element={
         <PrivateRoute><ClientLayout><Profile /></ClientLayout></PrivateRoute>
       } />
       <Route path="/matters" element={
-        <PrivateRoute><ClientLayout><MattersList /></ClientLayout></PrivateRoute>
+        <PrivateRoute><RoleOnly roles={['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge', 'client']}><ClientLayout><MattersList /></ClientLayout></RoleOnly></PrivateRoute>
       } />
       <Route path="/matters/:id" element={
-        <PrivateRoute><ClientLayout><MatterDetail /></ClientLayout></PrivateRoute>
+        <PrivateRoute><RoleOnly roles={['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge', 'client']}><ClientLayout><MatterDetail /></ClientLayout></RoleOnly></PrivateRoute>
       } />
 
       {/* CRM (internal) routes */}
       <Route path="/crm" element={
         <InternalRoute><InternalLayout><CRMLayout /></InternalLayout></InternalRoute>
       }>
-        <Route index element={<CRMDashboardPage />} />
-        <Route path="matters" element={<CRMMatters />} />
-        <Route path="cases" element={<CRMCases />} />
-        <Route path="clients" element={<CRMClients />} />
-        <Route path="team" element={<CRMTeam />} />
-        <Route path="finance" element={<CRMFinance />} />
-        <Route path="consultations" element={<CRMConsultations />} />
-        <Route path="bench" element={<CRMBench />} />
+        <Route index element={<CrmPage path="/crm"><CRMHome /></CrmPage>} />
+        <Route path="matters" element={<CrmPage path="/crm/matters"><CRMMatters /></CrmPage>} />
+        <Route path="cases" element={<CrmPage path="/crm/cases"><CRMCases /></CrmPage>} />
+        <Route path="clients" element={<CrmPage path="/crm/clients"><CRMClients /></CrmPage>} />
+        <Route path="team" element={<CrmPage path="/crm/team"><CRMTeam /></CrmPage>} />
+        <Route path="finance" element={<CrmPage path="/crm/finance"><CRMFinance /></CrmPage>} />
+        <Route path="consultations" element={<CrmPage path="/crm/consultations"><CRMConsultations /></CrmPage>} />
+        <Route path="bench" element={<CrmPage path="/crm/bench"><CRMBench /></CrmPage>} />
       </Route>
 
       {/* Fallback */}

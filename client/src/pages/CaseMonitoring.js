@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { homeFor } from '../utils/roleHome';
 import PublicNavbar from '../components/PublicNavbar';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F5F5F1', GRAY = '#5E6577';
@@ -23,7 +24,7 @@ export default function CaseMonitoring() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const dashPath = user ? (user.role === 'client' ? '/dashboard' : '/crm') : '/login';
+  const dashPath = user ? homeFor(user.role) : '/login';
 
   return (
     <div style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", background: BG, minHeight: '100vh' }}>

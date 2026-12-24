@@ -66,14 +66,17 @@ export default function CaseDetail() {
 
   const canEdit = CAN_EDIT_ROLES.includes(user?.role);
   const canManageConflict = ['managing_partner', 'advisor'].includes(user?.role);
+  // Billing and reception may not read case documents or messages; only some roles see invoices
+  const frontDesk = ['billing', 'reception'].includes(user?.role);
+  const canSeeInvoices = ['managing_partner', 'billing', 'senior_advocate', 'client'].includes(user?.role);
 
   const loadAll = useCallback(() => {
     return Promise.all([
       api.getCase(id),
       api.getCaseTimeline(id),
-      api.getMatterDocuments(id).catch(() => []),
-      api.getMatterMessages(id).catch(() => []),
-      api.getInvoices().catch(() => []),
+      frontDesk ? [] : api.getMatterDocuments(id).catch(() => []),
+      frontDesk ? [] : api.getMatterMessages(id).catch(() => []),
+      canSeeInvoices ? api.getInvoices().catch(() => []) : [],
     ]).then(([m, t, d, msg, inv]) => {
       setMatter(m);
       setEditForm({
@@ -89,7 +92,7 @@ export default function CaseDetail() {
       setMessages(msg);
       setInvoices(inv.filter(i => i.matter_id === id));
     });
-  }, [id]);
+  }, [id, frontDesk, canSeeInvoices]);
 
   const toggleConflictChecked = async () => {
     setSavingConflict(true);

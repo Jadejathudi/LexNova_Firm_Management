@@ -1,7 +1,8 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const multer = require('multer');
-const { put, del } = require('@vercel/blob');
+const { del } = require('@vercel/blob');
+const { uploadBlob } = require('../lib/blob');
 const { authenticateToken } = require('../middleware/auth');
 const { canAccessMatter } = require('../middleware/rbac');
 
@@ -68,14 +69,26 @@ module.exports = function (sql) {
             WHERE c.user_id = ${req.user.user_id} AND d.is_client_visible = 1 AND d.stored_path LIKE 'http%'
             ORDER BY d.uploaded_at DESC
           `
-        : await sql`
+        : ['managing_partner', 'advisor'].includes(req.user.role)
+        ? await sql`
             SELECT d.document_id, d.matter_id, d.filename, d.stored_path, d.file_type, d.file_size_bytes, d.uploaded_at,
                    m.matter_number, m.title as matter_title
             FROM documents d
             JOIN cases m ON d.matter_id = m.matter_id
             WHERE d.stored_path LIKE 'http%'
             ORDER BY d.uploaded_at DESC
-          `;
+          `
+        : ['senior_advocate', 'junior_advocate'].includes(req.user.role)
+        ? await sql`
+            SELECT d.document_id, d.matter_id, d.filename, d.stored_path, d.file_type, d.file_size_bytes, d.uploaded_at,
+                   m.matter_number, m.title as matter_title
+            FROM documents d
+            JOIN cases m ON d.matter_id = m.matter_id
+            JOIN matter_assignments ma ON ma.matter_id = m.matter_id AND ma.is_active = 1
+            WHERE ma.advocate_id = ${req.user.user_id} AND d.stored_path LIKE 'http%'
+            ORDER BY d.uploaded_at DESC
+          `
+        : [];
 
       res.json(docs);
     } catch (err) {
@@ -101,11 +114,7 @@ module.exports = function (sql) {
       const safeName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
       const blobPath = `documents/${document_id}/${safeName}`;
 
-      const blob = await put(blobPath, req.file.buffer, {
-        access: 'public',
-        contentType: req.file.mimetype,
-        token: process.env.BLOB_READ_WRITE_TOKEN,
-      });
+      const blob = await uploadBlob(blobPath, req.file.buffer, { contentType: req.file.mimetype });
 
       const ext = req.file.originalname.split('.').pop().toLowerCase();
       const clientVisible = is_client_visible === '0' || is_client_visible === 'false' ? 0 : 1;
@@ -123,7 +132,9 @@ module.exports = function (sql) {
       res.status(201).json({ document_id, filename: req.file.originalname, size: req.file.size, url: blob.url });
     } catch (err) {
       console.error('Upload error:', err);
-      res.status(500).json({ error: err.message || 'Upload failed' });
+      if (err.status === 503) return res.status(503).json({ error: err.message });
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') return res.status(504).json({ error: 'File storage did not respond. Please try again.' });
+      res.status(500).json({ error: 'Upload failed' });
     }
   });
 

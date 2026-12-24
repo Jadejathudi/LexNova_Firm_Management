@@ -43,11 +43,21 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  // Merge changed fields (e.g. a new name from the profile page) into the saved user
+  const updateUser = (changes) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...changes };
+      localStorage.setItem('clearcase_user', JSON.stringify(next));
+      return next;
+    });
+  };
+
   const isInternal = user && !['client', 'judge'].includes(user.role);
   const isPartner = user && user.role === 'managing_partner';
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading, isInternal, isPartner }}>
+    <AuthContext.Provider value={{ user, login, register, logout, updateUser, loading, isInternal, isPartner }}>
       {children}
     </AuthContext.Provider>
   );

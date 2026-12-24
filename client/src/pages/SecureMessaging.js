@@ -23,7 +23,7 @@ export default function SecureMessaging() {
 
   useEffect(() => {
     if (selectedMatter) {
-      api.getMatterMessages(selectedMatter.matter_id)
+      api.getMatterChat(selectedMatter.matter_id)
         .then(setMessages)
         .catch(() => setMessages([]));
     }
@@ -36,9 +36,9 @@ export default function SecureMessaging() {
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedMatter) return;
     try {
-      await api.sendMessage({ matter_id: selectedMatter.matter_id, content: newMessage });
+      await api.sendMatterMessage(selectedMatter.matter_id, { content: newMessage });
       setNewMessage('');
-      const msgs = await api.getMatterMessages(selectedMatter.matter_id);
+      const msgs = await api.getMatterChat(selectedMatter.matter_id);
       setMessages(msgs);
     } catch (err) {
       console.error(err);
@@ -58,7 +58,7 @@ export default function SecureMessaging() {
             <div key={m.matter_id}
               className={`doc-filter ${selectedMatter?.matter_id === m.matter_id ? 'active' : ''}`}
               onClick={() => setSelectedMatter(m)}>
-              {m.matter_number}
+              {m.matter_ref || m.matter_number}
             </div>
           ))}
         </div>
@@ -72,7 +72,7 @@ export default function SecureMessaging() {
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="encrypted">🔒 End-to-end encrypted</div>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>{selectedMatter?.matter_number}</div>
+          <div style={{ fontSize: 12, color: '#94A3B8' }}>{selectedMatter?.matter_ref || selectedMatter?.matter_number}{selectedMatter?.title ? ` · ${selectedMatter.title}` : ''}</div>
         </div>
       </div>
 
@@ -90,7 +90,7 @@ export default function SecureMessaging() {
             )}
             {m.content}
             <div className="msg-time">
-              {new Date(m.sent_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+              {new Date(m.created_at || m.sent_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit' })}
               {m.sender_id === user?.user_id && (m.is_read ? ' ✓✓' : ' ✓')}
             </div>
           </div>

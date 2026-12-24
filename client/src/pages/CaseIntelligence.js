@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
+import SampleNotice from '../components/SampleNotice';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F5F5F1', GRAY = '#5E6577';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
@@ -93,9 +94,9 @@ export default function CaseIntelligence() {
 
       {/* Header */}
       <div style={{ background: '#121C2C', padding: '48px 48px 20px', textAlign: 'center' }}>
-        <div style={{ color: '#7FBDE8', fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Powered by public court records</div>
+        <div style={{ color: '#7FBDE8', fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Sample data</div>
         <h1 style={{ color: '#fff', fontFamily: "'Space Grotesk', sans-serif", fontSize: '38px', fontWeight: 700, marginBottom: '10px' }}>Case Intelligence</h1>
-        <p style={{ color: 'rgba(255,255,255,.55)', fontSize: '15px', maxWidth: '520px', margin: '0 auto 24px' }}>AI-powered insights from thousands of similar cases across Telangana and Andhra Pradesh courts.</p>
+        <p style={{ color: 'rgba(255,255,255,.55)', fontSize: '15px', maxWidth: '520px', margin: '0 auto 24px' }}>A preview of how case research could look. Everything on this page is sample content, not analysis of real cases.</p>
 
         {/* Area selector */}
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', paddingBottom: '20px' }}>
@@ -106,9 +107,9 @@ export default function CaseIntelligence() {
       </div>
 
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 48px' }}>
-        <div style={{ background: '#EAF1F8', borderLeft: '3px solid #3D6FB0', borderRadius: '0 8px 8px 0', padding: '10px 16px', marginBottom: '28px' }}>
-          <p style={{ fontSize: '12px', color: '#2A547F', lineHeight: 1.6, margin: 0 }}>All insights are drawn from publicly available court judgements (eCourts, Indian Kanoon). This is informational research only — not legal advice. Use this to be better prepared for your conversations with your advocate.</p>
-        </div>
+        <SampleNotice label="Sample data">
+          The cases, outcomes and figures here are illustrative examples, not real court records. Do not cite or rely on them. This is not legal advice.
+        </SampleNotice>
 
         {/* Tab selector */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
@@ -125,8 +126,8 @@ export default function CaseIntelligence() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
                   <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#EEF2FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>📜</div>
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Similar Precedents Found</div>
-                    <div style={{ fontSize: '12px', color: GRAY }}>Public court records · {area} matters</div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Example Precedents</div>
+                    <div style={{ fontSize: '12px', color: GRAY }}>Sample entries · {area} matters</div>
                   </div>
                 </div>
                 {data.precedents.map((p, i) => (
@@ -162,7 +163,7 @@ export default function CaseIntelligence() {
                   <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: `${PURPLE}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>⚖</div>
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Suggested Cross-Examination Angles</div>
-                    <div style={{ fontSize: '12px', color: GRAY }}>From similar {area} cases</div>
+                    <div style={{ fontSize: '12px', color: GRAY }}>Examples for {area} cases</div>
                   </div>
                 </div>
                 {data.crossExam.map((q, i) => (
@@ -171,9 +172,6 @@ export default function CaseIntelligence() {
                     <p style={{ fontSize: '13px', color: '#1E293B', lineHeight: 1.55, margin: 0 }}>{q}</p>
                   </div>
                 ))}
-                <div style={{ marginTop: '14px', borderTop: '1px solid #F1F5F9', paddingTop: '14px' }}>
-                  <button onClick={() => navigate('/case-strategy')} style={{ width: '100%', padding: '10px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Send to Case Strategy Tools →</button>
-                </div>
               </>
             )}
             {tab === 'patterns' && (
@@ -181,18 +179,18 @@ export default function CaseIntelligence() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
                   <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>📊</div>
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Court Patterns Observed</div>
-                    <div style={{ fontSize: '12px', color: GRAY }}>From public judgement analysis</div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Example Court Patterns</div>
+                    <div style={{ fontSize: '12px', color: GRAY }}>Illustrative figures</div>
                   </div>
                 </div>
                 <div style={{ background: '#DCFCE7', borderRadius: '10px', padding: '16px', marginBottom: '14px' }}>
-                  <div style={{ fontSize: '13px', color: '#15803D', fontWeight: 600, marginBottom: '8px' }}>Patterns identified in public records:</div>
+                  <div style={{ fontSize: '13px', color: '#15803D', fontWeight: 600, marginBottom: '8px' }}>Sample patterns, not real statistics:</div>
                   {data.patterns.map((pat, i) => (
                     <p key={i} style={{ fontSize: '13px', color: '#1E293B', lineHeight: 1.65, margin: '0 0 6px' }}>• {pat}</p>
                   ))}
                 </div>
                 <div style={{ background: '#FFF8E8', borderRadius: '8px', padding: '12px' }}>
-                  <p style={{ fontSize: '12px', color: '#92400E', lineHeight: 1.6, margin: 0 }}>⚠ Based on publicly available judgements. Your specific case may differ. Always discuss with your advocate.</p>
+                  <p style={{ fontSize: '12px', color: '#92400E', lineHeight: 1.6, margin: 0 }}>⚠ These figures are made up to show the layout. Always discuss your case with your advocate.</p>
                 </div>
               </>
             )}
@@ -200,18 +198,9 @@ export default function CaseIntelligence() {
 
           {/* Right panel — CTA */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: `${PURPLE}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>✏️</div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Build Your Case Strategy</div>
-              </div>
-              <p style={{ fontSize: '13px', color: GRAY, lineHeight: 1.7, marginBottom: '14px' }}>Use these insights to prepare cross-examination questions, flag gaps, and build your argument notes — all in one place.</p>
-              <button onClick={() => navigate('/case-strategy')} style={{ width: '100%', padding: '11px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Open Case Strategy Tools →</button>
-            </div>
-
             <div style={{ background: '#1C2A40', borderRadius: '16px', padding: '26px', border: '1px solid rgba(61,111,176,.2)' }}>
               <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 700, color: '#fff', marginBottom: '8px' }}>Search the Case Library</div>
-              <p style={{ color: 'rgba(255,255,255,.58)', fontSize: '14px', marginBottom: '18px', lineHeight: 1.7 }}>Browse similar cases by keywords, court, year, or outcome. Own your case completely.</p>
+              <p style={{ color: 'rgba(255,255,255,.58)', fontSize: '14px', marginBottom: '18px', lineHeight: 1.7 }}>Browse sample cases by keyword or area of law.</p>
               <button onClick={() => navigate('/case-library')} style={{ padding: '12px 24px', background: GRAD, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Open Case Library →</button>
             </div>
 
@@ -219,7 +208,7 @@ export default function CaseIntelligence() {
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: `${PURPLE}15`, border: `1px solid ${PURPLE}40`, borderRadius: '20px', padding: '4px 14px', marginBottom: '10px' }}>
                 <span style={{ color: PURPLE, fontSize: '11px', fontWeight: 700 }}>⚡ BETA</span>
               </div>
-              <p style={{ fontSize: '12px', color: GRAY, lineHeight: 1.7, margin: 0 }}>AI-generated content is for research assistance only. All legal strategy decisions must be made by a qualified, enrolled advocate. ClearCase does not provide legal advice.</p>
+              <p style={{ fontSize: '12px', color: GRAY, lineHeight: 1.7, margin: 0 }}>This page shows sample content only. No AI or live court data is used. All legal strategy decisions must be made by a qualified, enrolled advocate. ClearCase does not provide legal advice.</p>
             </div>
           </div>
         </div>

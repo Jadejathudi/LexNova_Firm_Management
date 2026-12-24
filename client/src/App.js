@@ -1,6 +1,7 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useRef } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { UnreadProvider } from './context/UnreadContext';
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
 import Landing from './pages/Landing';
@@ -10,12 +11,15 @@ import BookConsultation from './pages/BookConsultation';
 import ConsultationDetails from './pages/ConsultationDetails';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import VideoCall from './pages/VideoCall';
 import Dashboard from './pages/Dashboard';
 import CasesList from './pages/CasesList';
 import CaseDetail from './pages/CaseDetail';
 import AILegalGuide from './pages/AILegalGuide';
 import DocumentVault from './pages/DocumentVault';
 import SecureMessaging from './pages/SecureMessaging';
+import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import AdvocateDashboard from './pages/AdvocateDashboard';
 import CRMLayout from './pages/crm/CRMLayout';
@@ -36,7 +40,8 @@ import UrgentHelp from './pages/UrgentHelp';
 import CompliancePage from './pages/CompliancePage';
 import CaseIntelligence from './pages/CaseIntelligence';
 import CaseLibrary from './pages/CaseLibrary';
-import CaseStrategy from './pages/CaseStrategy';
+// Hidden until its buttons work: restore this import and the /case-strategy route below
+// import CaseStrategy from './pages/CaseStrategy';
 import CaseMonitoring from './pages/CaseMonitoring';
 import BenchLanding from './pages/bench/BenchLanding';
 import BenchDirectory from './pages/bench/BenchDirectory';
@@ -53,16 +58,31 @@ import CRMBench from './pages/crm/CRMBench';
 import { homeFor, CRM_PAGE_ROLES } from './utils/roleHome';
 import './App.css';
 
+// Sends signed-out visitors to sign in, then back to the page they opened (such as
+// from an email). Someone who has just signed out goes to the plain sign-in page.
+function ToLogin() {
+  const { pathname, search } = useLocation();
+  return <Navigate to="/login" replace state={{ from: pathname + search }} />;
+}
+
+function useSignedOutRedirect(user) {
+  const wasSignedIn = useRef(false);
+  if (user) wasSignedIn.current = true;
+  return wasSignedIn.current ? <Navigate to="/login" /> : <ToLogin />;
+}
+
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
+  const toLogin = useSignedOutRedirect(user);
   if (loading) return <div className="loading">Loading...</div>;
-  return user ? children : <Navigate to="/login" />;
+  return user ? children : toLogin;
 }
 
 function ClientRoute({ children }) {
   const { user, loading } = useAuth();
+  const toLogin = useSignedOutRedirect(user);
   if (loading) return <div className="loading">Loading...</div>;
-  if (!user) return <Navigate to="/login" />;
+  if (!user) return toLogin;
   if (user.role !== 'client') return <Navigate to={homeFor(user.role)} replace />;
   return children;
 }
@@ -92,8 +112,9 @@ function RoleOnly({ roles, children }) {
 
 function JudgeRoute({ children }) {
   const { user, loading } = useAuth();
+  const toLogin = useSignedOutRedirect(user);
   if (loading) return <div className="loading">Loading...</div>;
-  if (!user) return <Navigate to="/login" />;
+  if (!user) return toLogin;
   if (user.role !== 'judge') return <Navigate to={homeFor(user.role)} replace />;
   return children;
 }
@@ -129,6 +150,9 @@ function AppRoutes() {
       <Route path="/book" element={<BookConsultation />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/call/:sessionId" element={<PrivateRoute><VideoCall /></PrivateRoute>} />
+      <Route path="/call/bench/:bookingId" element={<PrivateRoute><VideoCall /></PrivateRoute>} />
       <Route path="/ai-guide" element={<><Navbar /><AILegalGuide /><BottomNav /></>} />
       <Route path="/urgent" element={<UrgentHelp />} />
       <Route path="/compliance" element={<CompliancePage />} />
@@ -137,7 +161,7 @@ function AppRoutes() {
       <Route path="/cyber-crime" element={<CyberCrimeLanding />} />
       <Route path="/intelligence" element={<CaseIntelligence />} />
       <Route path="/case-library" element={<CaseLibrary />} />
-      <Route path="/case-strategy" element={<CaseStrategy />} />
+      {/* <Route path="/case-strategy" element={<CaseStrategy />} /> */}
       <Route path="/case-monitoring" element={<CaseMonitoring />} />
 
       {/* The Bench — standalone feature, own nav, no existing layout */}
@@ -147,7 +171,7 @@ function AppRoutes() {
       <Route path="/bench/services" element={<BenchServices />} />
       <Route path="/bench/judges/:id" element={<BenchJudgeProfile />} />
       <Route path="/bench/schedule/:judgeId" element={<BenchSchedule />} />
-      <Route path="/bench/confirmed/:ref" element={<BenchConfirmed />} />
+      <Route path="/bench/confirmed/:ref" element={<PrivateRoute><BenchConfirmed /></PrivateRoute>} />
       <Route path="/bench/my-sessions" element={<BenchMySessions />} />
 
       {/* Judge Portal Routes */}
@@ -176,6 +200,9 @@ function AppRoutes() {
       } />
       <Route path="/chat" element={
         <PrivateRoute><RoleOnly roles={['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge', 'client']}><ClientLayout><SecureMessaging /></ClientLayout></RoleOnly></PrivateRoute>
+      } />
+      <Route path="/notifications" element={
+        <PrivateRoute><ClientLayout><Notifications /></ClientLayout></PrivateRoute>
       } />
       <Route path="/profile" element={
         <PrivateRoute><ClientLayout><Profile /></ClientLayout></PrivateRoute>
@@ -212,7 +239,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <UnreadProvider>
+          <AppRoutes />
+        </UnreadProvider>
       </AuthProvider>
     </BrowserRouter>
   );

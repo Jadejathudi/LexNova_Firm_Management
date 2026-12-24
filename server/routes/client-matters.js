@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const { uploadBlob } = require('../lib/blob');
 const multer = require('multer');
 const { authenticateToken } = require('../middleware/auth');
+const { readContent, findChat, notifyChat, clearChatNotifications, newlyRead, unreadByRef } = require('../lib/chat');
 const { requireRole, canAccessLightMatter } = require('../middleware/rbac');
 const { insertWithNumber } = require('../lib/numbering');
 
@@ -114,12 +115,9 @@ module.exports = function (sql) {
         WHERE ma.matter_id = ${req.params.id}
       `;
 
-      const unreadRows = await sql`
-        SELECT COUNT(*) as c FROM matter_messages
-        WHERE matter_id = ${req.params.id} AND sender_id != ${req.user.user_id} AND is_read = 0
-      `;
+      const unread = await unreadByRef(sql, req.user.user_id);
 
-      res.json({ ...rows[0], advocates, unread_count: Number(unreadRows[0].c) });
+      res.json({ ...rows[0], advocates, unread_count: unread[rows[0].matter_ref] || 0 });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -412,6 +410,7 @@ module.exports = function (sql) {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) return res.status(403).json({ error: 'Forbidden' });
 
+      await clearChatNotifications(sql, 'matter', req.params.id, req.user.user_id);
       const msgs = await sql`
         SELECT mm.*, u.full_name as sender_name, u.role as sender_role FROM matter_messages mm
         JOIN users u ON mm.sender_id = u.user_id
@@ -419,10 +418,8 @@ module.exports = function (sql) {
         ORDER BY mm.created_at ASC
       `;
 
-      await sql`
-        UPDATE matter_messages SET is_read = 1
-        WHERE matter_id = ${req.params.id} AND sender_id != ${req.user.user_id} AND is_read = 0
-      `;
+      const read = await newlyRead(sql, 'matter', req.params.id, req.user.user_id, msgs);
+      if (read.length > 0) await sql`UPDATE matter_messages SET is_read = 1 WHERE message_id = ANY(${read})`;
 
       res.json(msgs);
     } catch (err) {
@@ -434,14 +431,17 @@ module.exports = function (sql) {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) return res.status(403).json({ error: 'Forbidden' });
 
-      const { content } = req.body;
-      if (!content?.trim()) return res.status(400).json({ error: 'content is required' });
+      const { text, error } = readContent(req.body.content);
+      if (error) return res.status(400).json({ error });
+      const chat = await findChat(sql, 'matter', req.params.id);
+      if (!chat) return res.status(404).json({ error: 'Matter not found' });
 
       const message_id = uuidv4();
       await sql`
         INSERT INTO matter_messages (message_id, matter_id, sender_id, content)
-        VALUES (${message_id}, ${req.params.id}, ${req.user.user_id}, ${content.trim()})
+        VALUES (${message_id}, ${req.params.id}, ${req.user.user_id}, ${text})
       `;
+      await notifyChat(sql, chat, req.user);
 
       res.status(201).json({ message_id });
     } catch (err) {

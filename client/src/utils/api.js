@@ -12,7 +12,8 @@ async function apiFetch(endpoint, options = {}) {
   const isAuthCall = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
   // Only treat a 401 as an expired session when we actually sent a token;
   // a wrong password at login must show its error instead of reloading the page.
-  if (res.status === 401 && token && !isAuthCall) {
+  // keepSession: a background check must not send someone away from the page they are using.
+  if (res.status === 401 && token && !isAuthCall && !options.keepSession) {
     localStorage.removeItem('clearcase_token');
     localStorage.removeItem('clearcase_user');
     window.location.href = '/login';
@@ -32,6 +33,10 @@ export const api = {
   // Auth
   createConsultationRequest: (data) => apiFetch('/consultations/requests', { method: 'POST', body: JSON.stringify(data) }),
   register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  resendCode: (code_id) => apiFetch('/auth/code/resend', { method: 'POST', body: JSON.stringify({ code_id }) }),
+  forgotPassword: (email) => apiFetch('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (data) => apiFetch('/auth/password/reset', { method: 'POST', body: JSON.stringify(data) }),
+  verifyRegistration: (data) => apiFetch('/auth/register/verify', { method: 'POST', body: JSON.stringify(data) }),
   login: (data) => apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => apiFetch('/auth/logout', { method: 'POST' }),
   getMe: () => apiFetch('/auth/me'),
@@ -149,17 +154,21 @@ export const api = {
   getTeam: () => apiFetch('/users'),
   updateTeamMember: (id, data) => apiFetch(`/users/team/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   getNotifications: () => apiFetch('/users/notifications'),
-  getUnreadNotifCount: () => apiFetch('/users/notifications/unread-count'),
+  getUnreadNotifCount: () => apiFetch('/users/notifications/unread-count', { keepSession: true }),
+  markAllNotifsRead: () => apiFetch('/users/notifications/read-all', { method: 'PATCH' }),
   markNotifRead: (id) => apiFetch(`/users/notifications/${id}/read`, { method: 'PATCH' }),
 
   // Consultation Requests & Sessions
   getConsultationRequests: () => apiFetch('/consultations/requests'),
+  requestUrgentHelp: (data) => apiFetch('/consultations/urgent', { method: 'POST', body: JSON.stringify(data) }),
   getMyConsultationRequests: () => apiFetch('/consultations/my-requests'),
   getAdvocateConsultationRequests: (advocateId) => apiFetch(`/consultations/requests/${advocateId}`),
   updateConsultationRequestStatus: (requestId, status) => apiFetch(`/consultations/requests/${requestId}`, { method: 'PUT', body: JSON.stringify({ status }) }),
   scheduleConsultationRequest: (requestId, data) => apiFetch(`/consultations/requests/${requestId}/schedule`, { method: 'POST', body: JSON.stringify(data) }),
   getConsultationSessions: (advocateId) => apiFetch(`/consultations/sessions/${advocateId}`),
   getConsultationSession: (sessionId) => apiFetch(`/consultations/${sessionId}/details`),
+  joinConsultation: (sessionId) => apiFetch(`/consultations/${sessionId}/join`),
+  joinBenchSession: (bookingId) => apiFetch(`/bench/bookings/${bookingId}/join`),
   getAllConsultationSessions: () => apiFetch('/consultations/sessions'),
   createConsultationSession: (data) => apiFetch('/consultations/sessions', { method: 'POST', body: JSON.stringify(data) }),
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
-import { C, TIERS, SERVICES } from './benchConstants';
+import { C, TIERS, SERVICES, JoinCallLink } from './benchConstants';
 
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
@@ -231,6 +231,7 @@ export default function JudgeSessionDetails() {
             ← Back to Dashboard
           </button>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <JoinCallLink session={session} />
             <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 2, padding: '4px 10px', background: statusMeta.bg, color: statusMeta.color }}>
               {statusMeta.label}
             </span>

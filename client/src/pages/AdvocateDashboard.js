@@ -185,7 +185,7 @@ export default function AdvocateDashboard() {
                       </div>
                       <span className="badge badge-active">SCHEDULED</span>
                     </div>
-                    {session.meeting_link && <MeetLinkBadge link={session.meeting_link} />}
+                    {session.meeting_link && <MeetLinkBadge link={`/call/${session.session_id}`} />}
                     <span className="view-link">View Details →</span>
                   </div>
                 );
@@ -304,15 +304,12 @@ export default function AdvocateDashboard() {
                             📅 Please join on <strong>{new Date(String(session.scheduled_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</strong> at <strong>{(() => { const [h, m] = session.scheduled_time.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`; })()}</strong>
                           </div>
                           <div style={{ fontSize: '11px', color: '#3B82F6', marginTop: '2px' }}>
-                            Opens in Jitsi Meet. The first person to join may be asked to sign in.
+                            Opens your private video room in ClearCase.
                           </div>
                         </div>
-                        <a href={session.meeting_link} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ padding: '9px 18px', background: '#1A73E8', color: '#FFF', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                        <a href={`/call/${session.session_id}`} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ padding: '9px 18px', background: '#1A73E8', color: '#FFF', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                           Join Meeting →
                         </a>
-                      </div>
-                      <div style={{ padding: '8px 14px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', letterSpacing: '0.02em' }}>
-                        {session.meeting_link}
                       </div>
                     </div>
                   ) : (

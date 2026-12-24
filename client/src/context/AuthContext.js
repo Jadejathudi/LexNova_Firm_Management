@@ -27,20 +27,27 @@ export function AuthProvider({ children }) {
     return userData;
   };
 
-  const register = async (full_name, email, phone, password) => {
-    const data = await api.register({ full_name, email, phone, password });
+  // Registering takes two steps: api.register emails a code, and entering it here
+  // creates the account and signs the user in.
+  const verifyRegistration = async (code_id, code) => {
+    const data = await api.verifyRegistration({ code_id, code });
     localStorage.setItem('clearcase_token', data.token);
-    const userData = { user_id: data.user_id, role: data.role, full_name: data.full_name, email };
+    const userData = { user_id: data.user_id, role: data.role, full_name: data.full_name, email: data.email };
     localStorage.setItem('clearcase_user', JSON.stringify(userData));
     setUser(userData);
     return userData;
   };
 
-  const logout = () => {
-    api.logout().catch(() => {});
+  // Forget the user on this device only
+  const clearSession = () => {
     localStorage.removeItem('clearcase_token');
     localStorage.removeItem('clearcase_user');
     setUser(null);
+  };
+
+  const logout = () => {
+    api.logout().catch(() => {});
+    clearSession();
   };
 
   // Merge changed fields (e.g. a new name from the profile page) into the saved user
@@ -57,7 +64,7 @@ export function AuthProvider({ children }) {
   const isPartner = user && user.role === 'managing_partner';
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, updateUser, loading, isInternal, isPartner }}>
+    <AuthContext.Provider value={{ user, login, verifyRegistration, logout, clearSession, updateUser, loading, isInternal, isPartner }}>
       {children}
     </AuthContext.Provider>
   );

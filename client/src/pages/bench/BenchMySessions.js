@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
-import { C, TIERS, SERVICES, BenchAvatar, JudgeName, benchFetch } from './benchConstants';
+import { C, TIERS, SERVICES, BenchAvatar, JudgeName, JoinCallLink, benchFetch } from './benchConstants';
 
 const STATUS_META = {
   pending:            { label: 'Awaiting Intake Call', color: C.gold,    bg: 'rgba(196,152,42,.1)'  },
@@ -234,6 +234,7 @@ export default function BenchMySessions() {
                   </div>
 
                   <div style={{ display: 'flex', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
+                    <JoinCallLink session={s} />
                     <button onClick={() => navigate(`/bench/judges/${s.judge_id}`)}
                       style={{ background: 'transparent', color: C.gold, border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: "'Jost',sans-serif" }}>
                       View Judge Profile →

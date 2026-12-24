@@ -50,7 +50,7 @@ export default function CRMConsultations() {
           onClick={() => setTab('guest')}
           style={{ padding: '10px 20px' }}
         >
-          Guest Bookings ({consultations.length})
+          Guest & Urgent ({consultations.length})
         </button>
         <button
           className={`btn ${tab === 'advocate' ? 'btn-navy' : 'btn-outline'}`}
@@ -93,10 +93,13 @@ export default function CRMConsultations() {
             <tbody>
               {consultations.map(c => (
                 <tr key={c.consultation_id}>
-                  <td><strong>{c.guest_name}</strong></td>
+                  <td>
+                    <strong>{c.guest_name}</strong>
+                    {c.description && <div style={{ fontSize: 12, color: '#64748B', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.description}</div>}
+                  </td>
                   <td>{c.guest_phone}</td>
                   <td><span className="badge badge-active">{c.matter_type}</span></td>
-                  <td><span className={`badge ${c.urgency === 'urgent' ? 'badge-urgent' : 'badge-draft'}`}>{c.urgency}</span></td>
+                  <td><span className={`badge ${c.urgency === 'urgent' || c.urgency === 'high' ? 'badge-urgent' : 'badge-draft'}`}>{c.urgency}</span></td>
                   <td>{c.consultation_mode === 'video' ? '📹' : c.consultation_mode === 'phone' ? '📞' : '🏢'} {c.consultation_mode}</td>
                   <td>{c.preferred_date || '—'}</td>
                   <td>{c.preferred_time || '—'}</td>
@@ -107,7 +110,7 @@ export default function CRMConsultations() {
             </tbody>
           </table>
           {consultations.length === 0 && (
-            <div style={{ textAlign: 'center', padding: 40, color: '#94A3B8' }}>No guest bookings yet.</div>
+            <div style={{ textAlign: 'center', padding: 40, color: '#94A3B8' }}>No guest or urgent requests yet.</div>
           )}
         </>
       )}
@@ -183,7 +186,7 @@ export default function CRMConsultations() {
                   <td>{session.scheduled_date}</td>
                   <td>{session.scheduled_time}</td>
                   <td>{session.duration_minutes} min</td>
-                  <td>{session.meeting_link ? <a href={session.meeting_link} target="_blank" rel="noreferrer">Join</a> : '—'}</td>
+                  <td>{session.meeting_link ? <a href={`/call/${session.session_id}`} target="_blank" rel="noreferrer">Join</a> : '—'}</td>
                   <td>{session.instant_service ? <span className="badge badge-active">Instant</span> : 'Scheduled'}</td>
                   <td><span className={`badge ${session.status === 'scheduled' ? 'badge-pending' : session.status === 'active' ? 'badge-active' : session.status === 'completed' ? 'badge-sent' : 'badge-closed'}`}>{session.status}</span></td>
                 </tr>

@@ -12,7 +12,7 @@ const OK = '#2F8F5B', OK_BG = '#E7F3EC';
 
 const STORIES = [
   { stat: '50M+', sub: 'cases actively before Indian courts' },
-  { stat: '24×7', sub: 'case monitoring and follow-up, always on' },
+  { stat: '1 day', sub: 'before each hearing, a reminder for you and your advocate' },
   { stat: '100%', sub: 'advocates enrolled with Bar Council, verified' },
   { stat: '⚖', sub: 'consult retired judges for real judicial perspective' },
 ];
@@ -91,17 +91,16 @@ export default function Landing() {
   const features = [
     { icon: '🔍', col: INK, t: 'Find & Connect', d: 'Browse Bar Council enrolled advocates by area of practice and location. Schedule appointments directly — video, phone, or in-person at chambers.', path: '/advocates', cta: 'Browse Advocates' },
     { icon: '⚖️', col: '#7C3AED', t: 'Ask a Judge', suffix: 'Retd.', d: 'Get candid judicial perspective from retired judges on your case. Case review, second opinion, pre-hearing readiness, settlement assessment — from the bench.', path: '/bench/directory', cta: 'Explore The Bench' },
-    { icon: '🔔', col: TEAL, t: 'Case Monitoring & Nudges', d: 'ClearCase sends automated reminders to you and your advocate before every hearing. We follow up on your behalf — so nothing falls through the cracks.', path: '/dashboard', cta: 'See Dashboard' },
+    { icon: '🔔', col: TEAL, t: 'Hearing Reminders', d: 'See your upcoming hearings in one place. ClearCase emails you and your assigned advocate a reminder the day before each hearing.', path: '/dashboard', cta: 'See Dashboard' },
     { icon: '📁', col: '#C2410C', t: 'Evidence Vault', d: 'Upload, annotate, and organise all your case documents in one secure place. Control exactly what your advocate can see — you decide what to share.', path: '/documents', cta: 'View Vault' },
-    { icon: '✏️', col: BLUE, t: 'Build Your Case Strategy', d: 'Submit questions for cross-examination, note argument gaps, and flag missing points — directly to your advocate through the platform.', path: '/case-strategy', cta: 'Open Case Tools' },
-    { icon: '📚', col: '#15803D', t: 'Public Case Library', d: 'Access similar cases from eCourts and public records. Research outcomes, understand precedents, and own your case from the ground up.', path: '/case-library', cta: 'Search Cases' },
+    { icon: '📚', col: '#15803D', t: 'Case Library (Sample)', d: 'Preview how case research will look, using sample cases. These are illustrative examples, not real court records.', path: '/case-library', cta: 'View Samples' },
   ];
 
   const steps = [
     { n: '01', t: 'Find your advocate', d: 'Browse enrolled advocates by area and location. View their qualifications and schedule an appointment.' },
     { n: '02', t: 'Book your appointment', d: 'Choose a date, time, and format — video, phone, or in-person. Upload your documents ahead of the meeting.' },
-    { n: '03', t: 'Use the platform tools', d: 'Prepare for hearings using AI insights. Submit questions for cross-examination. Track every development.' },
-    { n: '04', t: 'We follow up for you', d: 'ClearCase sends automated nudges to your advocate before every hearing. You are always kept in the loop.' },
+    { n: '03', t: 'Use the platform tools', d: 'Keep your documents, messages and hearing dates together, and prepare your questions for each hearing.' },
+    { n: '04', t: 'Get hearing reminders', d: 'ClearCase emails you and your assigned advocate a reminder the day before each hearing.' },
   ];
 
   return (
@@ -128,7 +127,7 @@ export default function Landing() {
           </h1>
 
           <p style={{ color: 'rgba(255,255,255,.68)', fontSize: '17px', lineHeight: 1.8, maxWidth: '620px', margin: '0 auto 36px' }}>
-            Connect with Bar Council enrolled advocates. Track every step of your case. Get AI-powered insights from real court records. ClearCase puts you in the driving seat.
+            Connect with Bar Council enrolled advocates. Track every step of your case. Keep your documents, messages and hearings in one place. ClearCase puts you in the driving seat.
           </p>
 
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '52px' }}>
@@ -157,7 +156,7 @@ export default function Landing() {
       {/* ── Trust bar ─────────────────────────────────────────────────────── */}
       <div style={{ background: INK, padding: '14px 48px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 0 }}>
-          {[['⚖', 'BCI Rule 36 Compliant'], ['🏛', 'Bar Council Verified Enrollment'], ['🛡', 'DPDP Act 2023'], ['⚖️', 'The Bench — Retired Judges'], ['🔔', '24×7 Case Monitoring']].map(([icon, text], idx) => (
+          {[['⚖', 'BCI Rule 36 Compliant'], ['🏛', 'Bar Council Verified Enrollment'], ['🛡', 'DPDP Act 2023'], ['⚖️', 'The Bench — Retired Judges'], ['🔔', 'Hearing Reminders']].map(([icon, text], idx) => (
             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 24px' }}>
               {idx > 0 && <div style={{ width: '1px', height: '20px', background: 'rgba(255,255,255,.12)', marginRight: '24px' }} />}
               <span style={{ fontSize: '15px' }}>{icon}</span>
@@ -282,10 +281,10 @@ export default function Landing() {
         <div style={{ maxWidth: '640px', margin: '0 auto' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>🚨</div>
           <h2 style={{ color: '#fff', fontSize: '28px', fontWeight: 700, marginBottom: '10px', fontFamily: "'Space Grotesk', sans-serif" }}>Facing an urgent legal situation?</h2>
-          <p style={{ color: 'rgba(255,255,255,.58)', fontSize: '15px', lineHeight: 1.75, marginBottom: '8px' }}>Arrest. Property dispute. Legal notice. Get connected to an on-call advocate within 9 minutes — any time, any day.</p>
-          <p style={{ color: 'rgba(255,255,255,.3)', fontSize: '12px', marginBottom: '24px' }}>Platform facilitation fee: ₹1,999. Auto-refunded if connection not made within 9 minutes.</p>
+          <p style={{ color: 'rgba(255,255,255,.58)', fontSize: '15px', lineHeight: 1.75, marginBottom: '8px' }}>Arrest. Property dispute. Legal notice. Send us an urgent request and our team will call you.</p>
+          <p style={{ color: 'rgba(255,255,255,.3)', fontSize: '12px', marginBottom: '24px' }}>No payment is taken online. Our team is available Mon–Sat, 9 AM–6 PM IST.</p>
           <button onClick={() => navigate('/urgent')} style={{ padding: '15px 36px', fontSize: '15px', background: '#DC2626', color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-            Request Urgent Connection →
+            Request Urgent Help →
           </button>
         </div>
       </div>

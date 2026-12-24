@@ -3,9 +3,25 @@ const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessMatter } = require('../middleware/rbac');
 const { insertWithNumber } = require('../lib/numbering');
+const { notify } = require('../lib/notify');
+
+const STATUS_LABELS = { intake: 'Intake', active: 'Active', hearing_pending: 'Hearing Pending', awaiting_docs: 'Awaiting Documents', judgment: 'Judgment', closed: 'Closed' };
 
 module.exports = function (sql) {
   const router = express.Router();
+
+  // Tells the client and the other assigned advocates, in the app only
+  async function notifyStatus(caseId, actorId, oldStatus, newStatus) {
+    if (!newStatus || oldStatus === newStatus) return;
+    const people = await sql`
+      SELECT m.matter_number, c.user_id FROM cases m JOIN clients c ON c.client_id = m.client_id WHERE m.matter_id = ${caseId}
+      UNION
+      SELECT m.matter_number, ma.advocate_id FROM cases m JOIN matter_assignments ma ON ma.matter_id = m.matter_id WHERE m.matter_id = ${caseId} AND ma.is_active = 1
+    `;
+    await notify(sql, people.map(p => p.user_id).filter(id => id !== actorId), {
+      title: 'Case Status Updated', message: `${people[0]?.matter_number} is now: ${STATUS_LABELS[newStatus]}.`, type: 'case', email: false,
+    });
+  }
 
   // GET /api/cases
   router.get('/', authenticateToken, async (req, res) => {
@@ -167,6 +183,7 @@ module.exports = function (sql) {
       setClauses.push(`updated_at = NOW()`);
       params.push(req.params.id);
 
+      const [before] = await sql`SELECT status FROM cases WHERE matter_id = ${req.params.id}`;
       const rows = await sql(`UPDATE cases SET ${setClauses.join(', ')} WHERE matter_id = $${paramIdx} RETURNING matter_id`, params);
       if (rows.length === 0) return res.status(404).json({ error: 'Case not found' });
 
@@ -175,6 +192,8 @@ module.exports = function (sql) {
       }
 
       await sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, resource_id, ip_address) VALUES (${uuidv4()}, ${req.user.user_id}, 'UPDATE_CASE', 'case', ${req.params.id}, ${req.ip})`;
+
+      await notifyStatus(req.params.id, req.user.user_id, before?.status, req.body.status);
 
       res.json({ message: 'Case updated successfully' });
     } catch (err) {
@@ -193,12 +212,14 @@ module.exports = function (sql) {
       if (!(await canAccessMatter(sql, req.user, req.params.id))) {
         return res.status(403).json({ error: 'Forbidden — not assigned to this case' });
       }
+      const [before] = await sql`SELECT status FROM cases WHERE matter_id = ${req.params.id}`;
       const rows = await sql`UPDATE cases SET status = ${status}, updated_at = NOW() WHERE matter_id = ${req.params.id} RETURNING matter_id`;
       if (rows.length === 0) return res.status(404).json({ error: 'Case not found' });
 
       if (status === 'closed') {
         await sql`UPDATE cases SET closed_at = NOW() WHERE matter_id = ${req.params.id}`;
       }
+      await notifyStatus(req.params.id, req.user.user_id, before?.status, status);
       res.json({ message: 'Status updated' });
     } catch (err) {
       res.status(500).json({ error: err.message });

@@ -167,7 +167,13 @@ After setup, the following test accounts are available:
 
 ### Authentication Endpoints
 - `POST /api/auth/login` - User login
-- `POST /api/auth/register` - User registration
+- `POST /api/auth/register` - Start registration (emails a 6-digit code)
+- `POST /api/auth/code/resend` - Send a new sign-up or reset code
+- `POST /api/auth/register/verify` - Enter the code; creates the account and signs in. Run `npm run migrate:email-verification` once per database first
+- `POST /api/auth/password/forgot` - Email a password reset code
+- `POST /api/auth/password/reset` - Enter the code and save a new password
+- Sign-in and code requests are limited per email and address (`server/lib/limits.js`)
+- `GET /api/reminders/run` - Email everyone who has something booked tomorrow. Vercel Cron calls it daily (`server/vercel.json`) and needs `CRON_SECRET`
 - `POST /api/auth/logout` - User logout
 
 ### Client Endpoints

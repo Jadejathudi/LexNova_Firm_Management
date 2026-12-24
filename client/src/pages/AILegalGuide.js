@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../utils/api';
+import SampleNotice from '../components/SampleNotice';
 
 // Answers use **bold** and *italic* marks
 function formatAnswer(text) {
@@ -49,12 +50,14 @@ export default function AILegalGuide() {
     <div className="ai-guide page-with-nav">
       <button className="back-btn" onClick={() => window.history.back()}>← Back</button>
       <h2 style={{ color: '#1C2A40', marginBottom: 4 }}>AI Legal Guide 🤖</h2>
-      <p style={{ color: '#94A3B8', fontSize: 13, marginBottom: 20 }}>Not a substitute for professional advice.</p>
+      <SampleNotice label="General guidance">
+        Answers here are pre-written general information, chosen by matching words in your question. They are not live AI and not legal advice. For your own situation, speak to an advocate.
+      </SampleNotice>
 
       {conversation.length === 0 && (
         <>
           <div className="ai-bubble">
-            🤖 Hello! I can help you understand your legal situation and rights. What would you like to know?
+            🤖 Hello! Pick a common legal question below, or type your own to find general guidance on it.
           </div>
           <h3 style={{ fontSize: 15, marginBottom: 12, color: '#475569' }}>Quick Questions:</h3>
           <div className="suggested-questions">
@@ -87,12 +90,8 @@ export default function AILegalGuide() {
       ))}
 
       {loading && (
-        <div className="ai-bubble" style={{ opacity: 0.6 }}>🤖 Thinking...</div>
+        <div className="ai-bubble" style={{ opacity: 0.6 }}>Finding an answer…</div>
       )}
-
-      <div style={{ marginTop: 16, fontSize: 12, color: '#94A3B8', textAlign: 'center' }}>
-        🔒 Your questions are private and encrypted.
-      </div>
 
       <div className="ai-input-area">
         <input placeholder="Ask anything about law..." value={question}

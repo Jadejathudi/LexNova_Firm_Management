@@ -1,110 +1,112 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useUnread } from '../context/UnreadContext';
+import { UnreadBadge } from '../components/NavIcons';
+import { useChat, formatMessageTime } from '../utils/useChat';
 import { api } from '../utils/api';
+
+// Matters and filed cases each have their own chat; both are listed here
+function toChats(matters, cases) {
+  return [
+    ...matters.map(m => ({ kind: 'matter', id: m.matter_id, ref: m.matter_ref, title: m.title, client: m.client_name, advocate: m.advocate_name })),
+    ...cases.map(c => ({ kind: 'case', id: c.matter_id, ref: c.matter_number, title: c.title, client: c.client_name, advocate: c.advocates?.map(a => a.full_name).join(', ') })),
+  ];
+}
 
 export default function SecureMessaging() {
   const { user } = useAuth();
-  const [matters, setMatters] = useState([]);
-  const [selectedMatter, setSelectedMatter] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [newMessage, setNewMessage] = useState('');
+  const { messages: unreadTotal } = useUnread();
+  const [params, setParams] = useSearchParams();
+  const [chats, setChats] = useState([]);
+  const [unread, setUnread] = useState({});
+  const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
-  const chatEndRef = useRef(null);
+  const [loadError, setLoadError] = useState('');
+  const listRef = useRef(null);
 
   useEffect(() => {
-    api.getMatters()
-      .then(m => {
-        setMatters(m);
-        if (m.length > 0) setSelectedMatter(m[0]);
-      })
-      .catch(console.error)
+    // Judges have matters but no filed cases
+    Promise.all([api.getMatters(), user?.role === 'judge' ? [] : api.getCases()])
+      .then(([matters, cases]) => setChats(toChats(matters, cases)))
+      .catch(err => setLoadError(err.message || 'Could not load your chats'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [user?.role]);
 
   useEffect(() => {
-    if (selectedMatter) {
-      api.getMatterChat(selectedMatter.matter_id)
-        .then(setMessages)
-        .catch(() => setMessages([]));
-    }
-  }, [selectedMatter]);
+    api.getUnreadCount().then(d => setUnread(d.by_ref || {})).catch(() => {});
+  }, [unreadTotal]);
 
+  // The address picks the chat (?matter=… or ?case=…); without one, the first in the list
+  const kind = params.get('case') ? 'case' : 'matter';
+  const asked = params.get('case') || params.get('matter');
+  const selected = asked ? chats.find(c => c.kind === kind && c.id === asked) : chats[0];
+  const { messages, loading: opening, error, sending, send } = useChat(selected?.kind, selected?.id);
+
+  const lastId = messages[messages.length - 1]?.message_id;
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [lastId]);
 
-  const sendMessage = async () => {
-    if (!newMessage.trim() || !selectedMatter) return;
-    try {
-      await api.sendMatterMessage(selectedMatter.matter_id, { content: newMessage });
-      setNewMessage('');
-      const msgs = await api.getMatterChat(selectedMatter.matter_id);
-      setMessages(msgs);
-    } catch (err) {
-      console.error(err);
-    }
+  const pick = (chat) => {
+    setText('');
+    setParams({ [chat.kind]: chat.id }, { replace: true });
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (await send(text)) setText('');
   };
 
   if (loading) return <div className="loading">Loading messages...</div>;
 
-  const leadAdvocate = selectedMatter?.advocates?.find(a => a.role_on_matter === 'lead_senior');
+  const otherSide = user?.role === 'client' ? selected?.advocate || 'ClearCase team' : selected?.client || 'Client';
+  const emptyText = loadError
+    || (chats.length === 0 ? 'You have no chats yet. A chat opens with each matter or case.' : !selected ? 'This chat is not available to you.' : opening ? 'Loading messages...' : error ? '' : 'No messages yet. Start the conversation.');
 
   return (
-    <div className="page-with-nav" style={{ height: 'calc(100vh - 60px)', display: 'flex', flexDirection: 'column' }}>
-      {/* Matter selector */}
-      {matters.length > 1 && (
-        <div style={{ display: 'flex', gap: 8, padding: '12px 20px', background: 'white', borderBottom: '1px solid #e2e8f0', overflowX: 'auto' }}>
-          {matters.map(m => (
-            <div key={m.matter_id}
-              className={`doc-filter ${selectedMatter?.matter_id === m.matter_id ? 'active' : ''}`}
-              onClick={() => setSelectedMatter(m)}>
-              {m.matter_ref || m.matter_number}
-            </div>
+    <div className="chat-page">
+      {chats.length > 0 && (chats.length > 1 || !selected) && (
+        <div className="chat-picker">
+          {chats.map(c => (
+            <button key={c.id} className={`doc-filter ${selected === c ? 'active' : ''}`} title={c.title} onClick={() => pick(c)}>
+              {c.ref}{selected !== c && <UnreadBadge count={unread[c.ref]} />}
+            </button>
           ))}
         </div>
       )}
 
-      {/* Chat header */}
-      <div className="chat-header">
-        <div>
-          <div className="name">{leadAdvocate?.full_name || 'Team'}</div>
-          <div className="status">● Online</div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div className="encrypted">🔒 End-to-end encrypted</div>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>{selectedMatter?.matter_ref || selectedMatter?.matter_number}{selectedMatter?.title ? ` · ${selectedMatter.title}` : ''}</div>
-        </div>
-      </div>
-
-      {/* Messages */}
-      <div className="chat-messages" style={{ flex: 1, overflowY: 'auto' }}>
-        {messages.length === 0 && (
-          <div style={{ textAlign: 'center', color: '#94A3B8', padding: 40 }}>
-            No messages yet. Start a conversation about your case.
+      {selected && (
+        <div className="chat-header">
+          <div style={{ minWidth: 0 }}>
+            <div className="name">{otherSide}</div>
+            <div className="about">{selected.ref}{selected.title ? ` · ${selected.title}` : ''}</div>
           </div>
-        )}
+          <div className="encrypted">{user?.role === 'client' ? '🔒 Private to you and your legal team' : '🔒 Private to the client and legal team'}</div>
+        </div>
+      )}
+
+      <div className="chat-messages" ref={listRef}>
+        {messages.length === 0 && emptyText && <div style={{ textAlign: 'center', color: '#64748B', padding: 40 }}>{emptyText}</div>}
         {messages.map(m => (
           <div key={m.message_id} className={`chat-msg ${m.sender_id === user?.user_id ? 'sent' : 'received'}`}>
-            {m.sender_id !== user?.user_id && (
-              <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, opacity: 0.8 }}>{m.sender_name}</div>
-            )}
+            {m.sender_id !== user?.user_id && <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>{m.sender_name}</div>}
             {m.content}
             <div className="msg-time">
-              {new Date(m.created_at || m.sent_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-              {m.sender_id === user?.user_id && (m.is_read ? ' ✓✓' : ' ✓')}
+              {formatMessageTime(m.created_at || m.sent_at)}
+              {m.sender_id === user?.user_id && <span title={m.is_read ? 'Read' : 'Sent'}>{m.is_read ? ' ✓✓' : ' ✓'}</span>}
             </div>
           </div>
         ))}
-        <div ref={chatEndRef} />
       </div>
 
-      {/* Input */}
-      <div className="chat-input-area">
-        <input placeholder="Type a message..." value={newMessage}
-          onChange={e => setNewMessage(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && sendMessage()} />
-        <button onClick={sendMessage}>➤</button>
-      </div>
+      {error && <div className="chat-error" role="alert">{error}</div>}
+      {selected && (
+        <form className="chat-input-area" onSubmit={submit}>
+          <input placeholder="Type a message..." aria-label="Message" value={text} maxLength={5000} onChange={e => setText(e.target.value)} />
+          <button type="submit" aria-label="Send" disabled={sending || !text.trim()}>➤</button>
+        </form>
+      )}
     </div>
   );
 }

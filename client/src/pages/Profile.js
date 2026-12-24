@@ -159,7 +159,8 @@ export default function Profile() {
     if (pw.new_password !== pw.confirm) { showToast('err', 'New passwords do not match'); return; }
     setPwSaving(true);
     try {
-      await api.changePassword({ current_password: pw.current_password, new_password: pw.new_password });
+      const { token } = await api.changePassword({ current_password: pw.current_password, new_password: pw.new_password });
+      localStorage.setItem('clearcase_token', token); // the old one stopped working
       setPw({ current_password: '', new_password: '', confirm: '' });
       showToast('ok', 'Password updated');
     } catch (err) {
@@ -293,7 +294,7 @@ export default function Profile() {
             )}
           </form>
 
-          <Section title="Security" subtitle="Change the password you use to sign in" delay={200}>
+          <Section title="Security" subtitle="Changing your password signs you out on your other devices" delay={200}>
             <form onSubmit={changePassword} className="ui-field-grid">
               <div className="form-group">
                 <label htmlFor="pw-cur">Current password</label>
@@ -311,6 +312,7 @@ export default function Profile() {
                 <button type="submit" className="btn btn-ink btn-full" disabled={pwSaving}>{pwSaving ? 'Updating…' : 'Update password'}</button>
               </div>
             </form>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => navigate('/forgot-password', { state: { email: data.user.email } })}>Don't remember it? Get a code by email</button>
           </Section>
 
           <button type="button" className="btn btn-danger btn-full" onClick={logout} style={{ marginBottom: 24 }}>Sign out</button>

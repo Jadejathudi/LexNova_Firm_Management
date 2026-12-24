@@ -2,9 +2,22 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessMatter } = require('../middleware/rbac');
+const { notify, formatWhen } = require('../lib/notify');
 
 module.exports = function (sql) {
   const router = express.Router();
+
+  // The client also gets an email; the other assigned advocates see it in the app
+  async function notifyPeople(matter_id, actor_id, title, describe) {
+    const [row] = await sql`SELECT m.matter_number, c.user_id FROM cases m JOIN clients c ON m.client_id = c.client_id WHERE m.matter_id = ${matter_id}`;
+    if (!row) return;
+    const content = { title, message: describe(row.matter_number), type: 'hearing', path: `/cases/${matter_id}`, button: 'View case' };
+    const team = await sql`SELECT advocate_id FROM matter_assignments WHERE matter_id = ${matter_id} AND is_active = 1 AND advocate_id != ${actor_id}`;
+    await Promise.all([
+      notify(sql, row.user_id, content),
+      notify(sql, team.map(a => a.advocate_id), { ...content, email: false }),
+    ]);
+  }
 
   // GET /api/hearings/matter/:matterId
   router.get('/matter/:matterId', authenticateToken, async (req, res) => {
@@ -83,15 +96,7 @@ module.exports = function (sql) {
         VALUES (${hearing_id}, ${matter_id}, ${hearing_date}, ${hearing_time || null}, ${court_name}, ${courtroom_number || null}, ${purpose || null})
       `;
 
-      const matterRows = await sql`SELECT * FROM cases WHERE matter_id = ${matter_id}`;
-      const matter = matterRows[0];
-      if (matter) {
-        const clientRows = await sql`SELECT * FROM clients WHERE client_id = ${matter.client_id}`;
-        const client = clientRows[0];
-        if (client && client.user_id) {
-          await sql`INSERT INTO notifications (notification_id, user_id, title, message, type) VALUES (${uuidv4()}, ${client.user_id}, 'Hearing Scheduled', ${`Hearing for ${matter.matter_number} on ${hearing_date} at ${court_name}`}, 'hearing')`;
-        }
-      }
+      await notifyPeople(matter_id, req.user.user_id, 'Hearing Scheduled', number => `Hearing for ${number} on ${formatWhen(hearing_date, hearing_time)}, ${court_name}.`);
 
       res.status(201).json({ hearing_id });
     } catch (err) {
@@ -122,8 +127,12 @@ module.exports = function (sql) {
       const existing = await sql`SELECT matter_id FROM hearings WHERE hearing_id = ${req.params.id}`;
       if (existing.length === 0) return res.status(404).json({ error: 'Hearing not found' });
       if (!(await canAccessMatter(sql, req.user, existing[0].matter_id))) return res.status(403).json({ error: 'Forbidden — not assigned to this case' });
-      const rows = await sql(`UPDATE hearings SET ${setClauses.join(', ')} WHERE hearing_id = $${paramIdx} RETURNING hearing_id`, params);
+      const rows = await sql(`UPDATE hearings SET ${setClauses.join(', ')} WHERE hearing_id = $${paramIdx} RETURNING hearing_id, hearing_date, hearing_time, court_name`, params);
       if (rows.length === 0) return res.status(404).json({ error: 'Hearing not found' });
+      if (['hearing_date', 'hearing_time', 'court_name'].some(field => req.body[field] !== undefined)) {
+        const h = rows[0];
+        await notifyPeople(existing[0].matter_id, req.user.user_id, 'Hearing Updated', number => `The hearing for ${number} is now on ${formatWhen(h.hearing_date, h.hearing_time)}, ${h.court_name}.`);
+      }
       res.json({ message: 'Hearing updated' });
     } catch (err) {
       res.status(500).json({ error: err.message });

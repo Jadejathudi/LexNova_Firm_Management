@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from './Logo';
+import NavIcons from './NavIcons';
 
 const NAV_LINKS = [
   { label: 'Find Advocate', path: '/advocates' },
@@ -73,6 +74,7 @@ export default function PublicNavbar() {
 
         {/* Right CTA buttons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <NavIcons />
           <button onClick={() => navigate('/urgent')} style={{
             background: '#C2453D', color: '#fff', border: 'none', borderRadius: '9px',
             padding: '8px 14px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',

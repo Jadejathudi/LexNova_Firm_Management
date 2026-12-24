@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { insertWithNumber } = require('../lib/numbering');
+const { notify } = require('../lib/notify');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -106,9 +107,7 @@ module.exports = function (sql) {
         const invoice = rows[0];
         const clientRows = await sql`SELECT * FROM clients WHERE client_id = ${invoice.client_id}`;
         const client = clientRows[0];
-        if (client && client.user_id) {
-          await sql`INSERT INTO notifications (notification_id, user_id, title, message, type) VALUES (${uuidv4()}, ${client.user_id}, 'Invoice Generated', ${`Invoice ${invoice.invoice_number} for ₹${invoice.total_amount} is ready`}, 'invoice')`;
-        }
+        await notify(sql, client?.user_id, { title: 'Invoice Generated', message: `Invoice ${invoice.invoice_number} for ₹${invoice.total_amount} is ready.`, type: 'invoice', path: '/dashboard' });
       }
 
       res.json({ message: 'Invoice status updated' });

@@ -1,22 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { homeFor, CRM_PAGE_ROLES } from '../utils/roleHome';
+import { homeFor, CRM_PAGE_ROLES, CHAT_ROLES } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../utils/api';
+import { useUnread } from '../context/UnreadContext';
+import NavIcons, { UnreadBadge } from './NavIcons';
 import Logo from './Logo';
 
 export default function Navbar() {
   const { user, logout, isInternal } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [notifCount, setNotifCount] = useState(0);
+  const { count, messages } = useUnread();
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (user) {
-      api.getUnreadNotifCount().then(d => setNotifCount(d?.count || 0)).catch(() => {});
-    }
-  }, [user, location]);
 
   // Close mobile menu on route change
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
@@ -83,13 +78,7 @@ export default function Navbar() {
 
         {/* Right side */}
         <div className="navbar-user">
-          <Link
-            to={homeFor(user.role)}
-            className="notif-badge"
-            style={{ color: 'white', textDecoration: 'none' }}
-          >
-            🔔{notifCount > 0 && <span className="count">{notifCount}</span>}
-          </Link>
+          <NavIcons />
           <Link to="/profile" className="user-info" title="My profile" style={{ color: 'inherit', textDecoration: 'none' }}>{user.full_name}</Link>
           <button className="logout-btn" onClick={logout}>Logout</button>
 
@@ -111,6 +100,8 @@ export default function Navbar() {
             {label}
           </Link>
         ))}
+        {CHAT_ROLES.includes(user.role) && <Link to="/chat" className={isLinkActive('/chat') ? 'active' : ''}>💬 Chat<UnreadBadge count={messages} /></Link>}
+        <Link to="/notifications" className={isLinkActive('/notifications') ? 'active' : ''}>🔔 Notifications<UnreadBadge count={count} /></Link>
         <Link to="/profile" style={{ color: 'rgba(255,255,255,.6)' }}>👤 Profile</Link>
         <a
           href="#logout"

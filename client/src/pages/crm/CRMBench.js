@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
 import { API_BASE } from '../bench/benchConstants';
-import { BenchAvatar } from '../bench/benchConstants';
+import { BenchAvatar, JoinCallLink } from '../bench/benchConstants';
 import JudgeAdminForm from '../../components/bench/JudgeAdminForm';
 
 const TIERS = {
@@ -226,6 +226,7 @@ export default function CRMBench() {
                         <span style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>{b.guest_name || b.client_name || 'Registered User'}</span>
                         {b.guest_phone && <span style={{ fontSize: 12, color: '#64748B', marginLeft: 10 }}>📞 {b.guest_phone}</span>}
                       </div>
+                      <JoinCallLink session={b} />
                       <button onClick={() => isEditing ? setEditingId(null) : openEdit(b)} style={{
                         background: isEditing ? '#F1F5F9' : '#1C2A40', color: isEditing ? '#64748B' : 'white',
                         border: 'none', borderRadius: 6, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',

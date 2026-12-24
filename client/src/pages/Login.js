@@ -62,6 +62,9 @@ export default function Login() {
             <label>Password</label>
             <input type="password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required />
           </div>
+          <p style={{ textAlign: 'right', fontSize: 13, margin: '-6px 0 14px' }}>
+            <Link to="/forgot-password" state={{ email, from }} style={{ color: '#2A4F85', fontWeight: 600 }}>Forgot password?</Link>
+          </p>
           <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
             {loading ? 'Signing in...' : 'Sign In →'}
           </button>

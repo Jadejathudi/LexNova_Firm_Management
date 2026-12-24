@@ -48,6 +48,17 @@ export const C = {
 };
 
 // ── Helper: judge avatar ──────────────────────────────────────────
+// Opens the video call; shown once a video session is confirmed
+export function JoinCallLink({ session }) {
+  if (session.status !== 'session_scheduled' || session.session_format !== 'video') return null;
+  return (
+    <a href={`/call/bench/${session.booking_id}`} target="_blank" rel="noreferrer"
+      style={{ background: C.gold, color: C.ink, borderRadius: 3, padding: '8px 14px', fontSize: 12, fontWeight: 700, textDecoration: 'none', fontFamily: "'Jost',sans-serif", display: 'inline-block' }}>
+      📹 Join Video Call
+    </a>
+  );
+}
+
 export function BenchAvatar({ judge, size = 64 }) {
   const t = TIERS[judge.tier] || TIERS.junior;
   const fs = Math.round(size * 0.3);

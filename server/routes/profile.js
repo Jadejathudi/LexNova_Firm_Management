@@ -1,7 +1,8 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, generateToken } = require('../middleware/auth');
+const { sendPasswordChanged } = require('../lib/notify');
 
 // Self-service profile for every role: GET/PATCH /api/profile, POST /api/profile/password
 
@@ -164,7 +165,7 @@ module.exports = function (sql) {
     if (String(new_password).length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
     if (current_password === new_password) return res.status(400).json({ error: 'New password must be different' });
     try {
-      const rows = await sql`SELECT password_hash FROM users WHERE user_id = ${req.user.user_id}`;
+      const rows = await sql`SELECT email, password_hash FROM users WHERE user_id = ${req.user.user_id}`;
       if (!rows[0] || !bcrypt.compareSync(current_password, rows[0].password_hash)) {
         return res.status(400).json({ error: 'Current password is incorrect' });
       }
@@ -173,7 +174,9 @@ module.exports = function (sql) {
         sql`UPDATE users SET password_hash = ${hash}, updated_at = NOW() WHERE user_id = ${req.user.user_id}`,
         sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, resource_id, ip_address) VALUES (${uuidv4()}, ${req.user.user_id}, 'CHANGE_PASSWORD', 'user', ${req.user.user_id}, ${req.ip})`,
       ]);
-      res.json({ message: 'Password updated' });
+      await sendPasswordChanged(rows[0].email);
+      // Other devices are signed out; this one carries on with a new token
+      res.json({ message: 'Password updated', token: generateToken({ ...req.user, password_hash: hash }) });
     } catch (err) { next(err); }
   });
 

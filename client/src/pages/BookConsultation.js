@@ -203,10 +203,10 @@ export default function BookConsultation() {
                 <div style={{ fontWeight: 700, color: '#1D4ED8', fontSize: '15px', marginBottom: '4px' }}>📹 Your Video Meeting Room</div>
                 <div style={{ fontSize: '12px', color: '#3B82F6', marginBottom: '14px', lineHeight: 1.6 }}>
                   📅 Please join on <strong>{form.preferred_date ? new Date(form.preferred_date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</strong> at <strong>{form.preferred_time}</strong><br />
-                  Opens in Jitsi Meet. The first person to join may be asked to sign in.
+                  Opens your private video room in ClearCase.
                 </div>
                 <a
-                  href={booking.meeting_link}
+                  href={`/call/${booking.session_id}`}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -218,9 +218,6 @@ export default function BookConsultation() {
                 >
                   Join Video Meeting →
                 </a>
-              </div>
-              <div style={{ padding: '10px 16px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', textAlign: 'center', letterSpacing: '0.02em' }}>
-                {booking.meeting_link}
               </div>
             </div>
           )}

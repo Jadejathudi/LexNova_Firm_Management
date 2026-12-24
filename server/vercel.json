@@ -25,6 +25,12 @@
       "dest": "/index.js"
     }
   ],
+  "crons": [
+    {
+      "path": "/api/reminders/run",
+      "schedule": "0 12 * * *"
+    }
+  ],
   "git": {
     "deploymentEnabled": {
       "**": false,

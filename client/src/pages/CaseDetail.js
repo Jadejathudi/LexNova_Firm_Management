@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { useChat, formatMessageTime } from '../utils/useChat';
 
 const STATUS_BADGE = {
   intake: 'badge-draft', active: 'badge-active', hearing_pending: 'badge-pending',
@@ -25,7 +26,9 @@ export default function CaseDetail() {
   const [searchParams, setSearchParams] = useSearchParams();
   const VALID_TABS = ['details', 'timeline', 'documents', 'messages', 'billing'];
   const tabParam = searchParams.get('tab');
-  const tab = VALID_TABS.includes(tabParam) ? tabParam : 'details';
+  // Billing and reception may not read case documents or messages; only some roles see invoices
+  const frontDesk = ['billing', 'reception'].includes(user?.role);
+  const tab = VALID_TABS.includes(tabParam) && !(frontDesk && tabParam === 'messages') ? tabParam : 'details';
   const setTab = (key) => setSearchParams(prev => {
     const next = new URLSearchParams(prev);
     next.set('tab', key);
@@ -33,7 +36,7 @@ export default function CaseDetail() {
   });
   const [timeline, setTimeline] = useState([]);
   const [documents, setDocuments] = useState([]);
-  const [messages, setMessages] = useState([]);
+  const { messages, loading: chatLoading, error: chatError, sending, send } = useChat('case', id, tab === 'messages');
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [newMessage, setNewMessage] = useState('');
@@ -66,8 +69,6 @@ export default function CaseDetail() {
 
   const canEdit = CAN_EDIT_ROLES.includes(user?.role);
   const canManageConflict = ['managing_partner', 'advisor'].includes(user?.role);
-  // Billing and reception may not read case documents or messages; only some roles see invoices
-  const frontDesk = ['billing', 'reception'].includes(user?.role);
   const canSeeInvoices = ['managing_partner', 'billing', 'senior_advocate', 'client'].includes(user?.role);
 
   const loadAll = useCallback(() => {
@@ -75,9 +76,8 @@ export default function CaseDetail() {
       api.getCase(id),
       api.getCaseTimeline(id),
       frontDesk ? [] : api.getMatterDocuments(id).catch(() => []),
-      frontDesk ? [] : api.getMatterMessages(id).catch(() => []),
       canSeeInvoices ? api.getInvoices().catch(() => []) : [],
-    ]).then(([m, t, d, msg, inv]) => {
+    ]).then(([m, t, d, inv]) => {
       setMatter(m);
       setEditForm({
         title: m.title || '',
@@ -89,7 +89,6 @@ export default function CaseDetail() {
       });
       setTimeline(t);
       setDocuments(d);
-      setMessages(msg);
       setInvoices(inv.filter(i => i.matter_id === id));
     });
   }, [id, frontDesk, canSeeInvoices]);
@@ -111,13 +110,7 @@ export default function CaseDetail() {
   }, [loadAll]);
 
   const sendMessage = async () => {
-    if (!newMessage.trim()) return;
-    try {
-      await api.sendMessage({ matter_id: id, content: newMessage });
-      setNewMessage('');
-      const msgs = await api.getMatterMessages(id);
-      setMessages(msgs);
-    } catch (err) { console.error(err); }
+    if (await send(newMessage)) setNewMessage('');
   };
 
   const saveEdit = async () => {
@@ -215,7 +208,7 @@ export default function CaseDetail() {
     { key: 'details', label: '📋 Details' },
     { key: 'timeline', label: `⚖️ Hearings (${timeline.length})` },
     { key: 'documents', label: `📄 Documents (${documents.length})` },
-    { key: 'messages', label: '💬 Messages' },
+    ...(frontDesk ? [] : [{ key: 'messages', label: '💬 Messages' }]),
     { key: 'billing', label: `💰 Billing (${invoices.length})` },
   ];
 
@@ -655,11 +648,12 @@ export default function CaseDetail() {
               <div key={m.message_id} className={`chat-msg ${m.sender_id === user?.user_id ? 'sent' : 'received'}`}>
                 <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{m.sender_name}</div>
                 {m.content}
-                <div className="msg-time">{new Date(m.sent_at).toLocaleString('en-IN', { hour: '2-digit', minute: '2-digit' })}</div>
+                <div className="msg-time">{formatMessageTime(m.sent_at)}</div>
               </div>
             ))}
-            {messages.length === 0 && <p style={{ color: '#94A3B8', textAlign: 'center' }}>No messages yet. Start a conversation.</p>}
+            {messages.length === 0 && !chatError && <p style={{ color: '#64748B', textAlign: 'center' }}>{chatLoading ? 'Loading messages…' : 'No messages yet. Start a conversation.'}</p>}
           </div>
+          {chatError && <div className="chat-error" role="alert">{chatError}</div>}
           <div className="chat-input-area">
             <input
               placeholder="Type a message…"
@@ -667,7 +661,7 @@ export default function CaseDetail() {
               onChange={e => setNewMessage(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && sendMessage()}
             />
-            <button onClick={sendMessage}>➤</button>
+            <button onClick={sendMessage} aria-label="Send" disabled={sending || !newMessage.trim()}>➤</button>
           </div>
         </div>
       )}

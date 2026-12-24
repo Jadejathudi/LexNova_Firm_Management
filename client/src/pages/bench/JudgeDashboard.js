@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import BenchNav from '../../components/bench/BenchNav';
-import { C, TIERS, SERVICES, JudgeName, BenchAvatar } from './benchConstants';
+import { C, TIERS, SERVICES, JudgeName, BenchAvatar, JoinCallLink } from './benchConstants';
 
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
@@ -338,6 +338,7 @@ export default function JudgeDashboard() {
 
                     {/* Action buttons */}
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <JoinCallLink session={s} />
                       <button
                         onClick={() => handleToggleCard(s.booking_id, 'notes')}
                         style={{

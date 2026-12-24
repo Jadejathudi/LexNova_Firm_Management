@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
+import SampleNotice from '../components/SampleNotice';
 
-const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F5F5F1', GRAY = '#5E6577';
+const NAVY = '#1C2A40', BG = '#F5F5F1', GRAY = '#5E6577';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
-const INFO = '#2A547F', INFO_BG = '#EAF1F8';
 
 const AREA_COLORS = { Criminal: '#B91C1C', Civil: '#1D4ED8', Consumer: '#0E7490', Family: '#7C3AED', Corporate: '#0F766E' };
 
@@ -36,9 +36,9 @@ export default function CaseLibrary() {
 
       {/* Header */}
       <div style={{ background: '#121C2C', padding: '48px 48px 32px', textAlign: 'center' }}>
-        <div style={{ color: '#7FBDE8', fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Public Court Records</div>
+        <div style={{ color: '#7FBDE8', fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Sample data</div>
         <h1 style={{ color: '#fff', fontFamily: "'Space Grotesk', sans-serif", fontSize: '38px', fontWeight: 700, marginBottom: '10px' }}>Case Library</h1>
-        <p style={{ color: 'rgba(255,255,255,.55)', fontSize: '15px', maxWidth: '520px', margin: '0 auto 24px', lineHeight: 1.7 }}>Research similar cases from public court records. Know what arguments succeeded, what evidence was decisive, and what patterns courts follow.</p>
+        <p style={{ color: 'rgba(255,255,255,.55)', fontSize: '15px', maxWidth: '520px', margin: '0 auto 24px', lineHeight: 1.7 }}>A preview of how a searchable case library could look, using sample cases.</p>
         <div style={{ maxWidth: '560px', margin: '0 auto', display: 'flex', gap: '10px' }}>
           <input
             value={search}
@@ -51,9 +51,9 @@ export default function CaseLibrary() {
       </div>
 
       <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '28px 48px' }}>
-        <div style={{ background: INFO_BG, borderLeft: `3px solid ${GOLD}`, borderRadius: '0 8px 8px 0', padding: '10px 16px', marginBottom: '20px' }}>
-          <p style={{ fontSize: '12px', color: INFO, lineHeight: 1.6, margin: 0 }}>All cases are from publicly available court records (eCourts, Indian Kanoon). Summaries are for research purposes only — not legal advice. Facts of each case are unique.</p>
-        </div>
+        <SampleNotice label="Sample data">
+          These cases are illustrative examples, not real court records. Do not cite or rely on them. This is not legal advice.
+        </SampleNotice>
 
         {/* Type filter pills */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
@@ -62,7 +62,7 @@ export default function CaseLibrary() {
           ))}
         </div>
 
-        <p style={{ color: GRAY, fontSize: '14px', marginBottom: '16px' }}>{filtered.length} case{filtered.length !== 1 ? 's' : ''} found</p>
+        <p style={{ color: GRAY, fontSize: '14px', marginBottom: '16px' }}>{filtered.length} sample case{filtered.length !== 1 ? 's' : ''} found</p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {filtered.length > 0 ? filtered.map(c => {

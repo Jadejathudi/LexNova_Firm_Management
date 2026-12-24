@@ -161,7 +161,7 @@ export default function ConsultationDetails() {
                 gap: '12px'
               }}>
                 <a 
-                  href={session.meeting_link} 
+                  href={`/call/${session.session_id}`} 
                   target="_blank" 
                   rel="noreferrer"
                   style={{ 
@@ -215,7 +215,7 @@ export default function ConsultationDetails() {
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             {session.meeting_link && session.status === 'scheduled' && (
               <a 
-                href={session.meeting_link} 
+                href={`/call/${session.session_id}`} 
                 target="_blank" 
                 rel="noreferrer"
                 style={{

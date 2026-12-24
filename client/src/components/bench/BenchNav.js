@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { C } from '../../pages/bench/benchConstants';
 import Logo from '../Logo';
+import NavIcons from '../NavIcons';
 
 const NAV_LINKS = [
   { label: 'Directory',    path: '/bench/directory' },
@@ -70,6 +71,8 @@ export default function BenchNav() {
       ))}
 
       <div style={{ flex: 1 }} />
+
+      <NavIcons />
 
       <button
         onClick={() => navigate('/bench/directory')}

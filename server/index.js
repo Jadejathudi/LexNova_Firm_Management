@@ -4,6 +4,9 @@ const { sql } = require('./db/client');
 
 const app = express();
 app.disable('x-powered-by');
+// Vercel puts the visitor's address in X-Forwarded-For and overwrites any value they send,
+// so req.ip can trust it there. Locally there is no proxy, so the header is ignored.
+if (process.env.VERCEL || process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5001;
 
 // Give auth middleware access to sql so it can validate tokens against live users
@@ -37,6 +40,7 @@ app.use('/api/consultations', require('./routes/consultations')(sql));
 app.use('/api/advocates',     require('./routes/advocates')(sql));
 app.use('/api/bench',         require('./routes/bench')(sql));
 app.use('/api/profile',       require('./routes/profile')(sql));
+app.use('/api/reminders',     require('./routes/reminders')(sql));
 
 // Health check
 app.get('/api/health', async (req, res) => {

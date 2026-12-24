@@ -1,6 +1,7 @@
 const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
+const { addLinks } = require('../lib/notificationLinks');
 
 function toStringList(value) {
   if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean);
@@ -170,8 +171,11 @@ module.exports = function (sql) {
   // GET /api/users/notifications/unread-count  (must be before /:id style routes)
   router.get('/notifications/unread-count', authenticateToken, async (req, res) => {
     try {
-      const rows = await sql`SELECT COUNT(*) as c FROM notifications WHERE user_id = ${req.user.user_id} AND is_read = 0`;
-      res.json({ count: Number(rows[0].c) });
+      const rows = await sql`
+        SELECT COUNT(*) as c, COUNT(*) FILTER (WHERE type = 'message') as messages
+        FROM notifications WHERE user_id = ${req.user.user_id} AND is_read = 0
+      `;
+      res.json({ count: Number(rows[0].c), messages: Number(rows[0].messages) });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -184,7 +188,17 @@ module.exports = function (sql) {
         SELECT * FROM notifications WHERE user_id = ${req.user.user_id}
         ORDER BY created_at DESC LIMIT 50
       `;
-      res.json(notifications);
+      res.json(await addLinks(sql, req.user.role, notifications));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // PATCH /api/users/notifications/read-all
+  router.patch('/notifications/read-all', authenticateToken, async (req, res) => {
+    try {
+      await sql`UPDATE notifications SET is_read = 1 WHERE user_id = ${req.user.user_id} AND is_read = 0`;
+      res.json({ message: 'All marked as read' });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

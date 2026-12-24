@@ -1,10 +1,16 @@
 const express = require('express');
+const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const { del } = require('@vercel/blob');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, JWT_SECRET } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { insertWithNumber } = require('../lib/numbering');
+const { notify, formatWhen } = require('../lib/notify');
+const { joinCall } = require('../lib/video');
+const { generateMeetUrl } = require('../googleCalendar');
+
+const DESK_ROLES = ['managing_partner', 'advisor', 'reception'];
 
 function splitList(value) {
   return String(value || '').split(',').map(item => item.trim()).filter(Boolean);
@@ -74,8 +80,54 @@ function parseJudge(j, slotsBooked) {
   };
 }
 
+// Jitsi rooms are open to anyone with the link, so the room name can't be worked out
+// from the booking id without the server's secret.
+function benchMeetUrl(bookingId) {
+  return generateMeetUrl(crypto.createHmac('sha256', JWT_SECRET).update(`bench:${bookingId}`).digest('hex'));
+}
+
+// What the client is told when a booking reaches each status
+const STATUS_MESSAGES = {
+  intake_scheduled: 'Your intake call is being arranged.',
+  intake_done: 'Your intake call is complete.',
+  session_scheduled: 'Your session is confirmed.',
+  completed: 'Your session is complete.',
+  cancelled: 'Your session has been cancelled.',
+};
+
 module.exports = function (sql) {
   const router = express.Router();
+
+  // Compares a booking before and after an update and tells the client what changed
+  async function notifyBookingChange(before, after) {
+    const moved = String(before.confirmed_date) !== String(after.confirmed_date) || before.confirmed_slot !== after.confirmed_slot;
+    const statusChanged = before.status !== after.status;
+    if (!statusChanged && !moved) return;
+    const parts = [
+      statusChanged ? STATUS_MESSAGES[after.status] : 'Your session time has changed.',
+      after.confirmed_date && !['completed', 'cancelled'].includes(after.status) && `Date: ${formatWhen(after.confirmed_date, after.confirmed_slot)}.`,
+    ].filter(Boolean);
+    if (!parts.length) return;
+    const joinable = after.status === 'session_scheduled' && after.session_format === 'video';
+    await notify(sql, after.user_id, {
+      title: `Bench Session ${after.booking_ref}`, message: parts.join(' '), type: 'bench',
+      path: joinable ? `/call/bench/${after.booking_id}` : '/bench/my-sessions',
+      button: joinable ? 'Join the call at that time' : 'View my sessions',
+    });
+  }
+
+  // When the desk confirms, moves or cancels a session, the judge sees it in the app
+  async function notifyJudge(before, after) {
+    const changed = before.status !== after.status || String(before.confirmed_date) !== String(after.confirmed_date) || before.confirmed_slot !== after.confirmed_slot;
+    if (!changed || !['session_scheduled', 'cancelled'].includes(after.status)) return;
+    const [judge] = await sql`SELECT user_id FROM bench_judges WHERE judge_id = ${after.judge_id}`;
+    const when = formatWhen(after.confirmed_date || after.preferred_date, after.confirmed_slot || after.preferred_slot);
+    await notify(sql, judge?.user_id, {
+      title: after.status === 'cancelled' ? 'Bench Session Cancelled' : 'Bench Session Confirmed',
+      message: after.status === 'cancelled' ? `Session ${after.booking_ref} has been cancelled.` : `Session ${after.booking_ref} is confirmed for ${when}.`,
+      type: 'bench', email: false,
+    });
+  }
 
   // ── GET /services ──────────────────────────────────────────────
   router.get('/services', (_req, res) => {
@@ -239,6 +291,14 @@ module.exports = function (sql) {
         console.error('[Bench matter auto-create] skipped:', mErr.message);
       }
 
+      const when = formatWhen(preferred_date, preferred_slot);
+      const desk = await sql`SELECT user_id FROM users WHERE is_active = 1 AND role = ANY(${DESK_ROLES})`;
+      await Promise.all([
+        notify(sql, desk.map(u => u.user_id), { title: 'New Bench Request', message: `${req.user.full_name} asked for a session with ${judge.name}, ${bookingRef}, for ${when}.`, type: 'bench', email: false }),
+        notify(sql, userId, { title: 'Bench Session Requested', message: `Your request ${bookingRef} with ${judge.name} for ${when} has been received.`, type: 'bench', path: '/bench/my-sessions', button: 'View my sessions' }),
+        notify(sql, judge.user_id, { title: 'New Bench Request', message: `New session request ${bookingRef} for ${when}.`, type: 'bench', path: '/judge/dashboard', button: 'Open dashboard' }),
+      ]);
+
       res.status(201).json({
         booking_id: bookingId,
         booking_ref: bookingRef,
@@ -256,20 +316,45 @@ module.exports = function (sql) {
     }
   });
 
-  // ── GET /bookings/ref/:ref ─────────────────────────────────────
-  router.get('/bookings/ref/:ref', async (req, res) => {
+  // ── GET /bookings/ref/:ref — for the client, the judge and the front desk ──
+  // Booking refs are short enough to guess, so anyone else gets the same answer as for a wrong ref
+  router.get('/bookings/ref/:ref', authenticateToken, async (req, res) => {
     try {
       const rows = await sql`
         SELECT b.*, j.name AS judge_name, j.tier, j.city, j.initials, j.profile_photo
         FROM bench_bookings b
         JOIN bench_judges j ON b.judge_id = j.judge_id
         WHERE b.booking_ref = ${req.params.ref}
+          AND (${DESK_ROLES.includes(req.user.role)}::boolean OR b.user_id = ${req.user.user_id} OR j.user_id = ${req.user.user_id})
       `;
       if (!rows.length) return res.status(404).json({ error: 'Booking not found' });
       res.json(rows[0]);
     } catch (err) {
       console.error('GET /bench/bookings/ref/:ref:', err);
       res.status(500).json({ error: 'Failed to fetch booking' });
+    }
+  });
+
+  // ── GET /bookings/:id/join — how to enter the video call, for the client, the judge and the front desk ──
+  router.get('/bookings/:id/join', authenticateToken, async (req, res) => {
+    try {
+      const [booking] = await sql`
+        SELECT b.booking_id, b.user_id, b.session_format, b.status, j.user_id AS judge_user_id
+        FROM bench_bookings b JOIN bench_judges j ON b.judge_id = j.judge_id
+        WHERE b.booking_id = ${req.params.id}
+      `;
+      if (!booking) return res.status(404).json({ error: 'Session not found' });
+      const isHost = booking.judge_user_id === req.user.user_id || DESK_ROLES.includes(req.user.role);
+      if (!isHost && booking.user_id !== req.user.user_id) return res.status(403).json({ error: 'Forbidden' });
+      if (booking.session_format !== 'video') return res.status(400).json({ error: 'This session is not a video call' });
+      if (booking.status !== 'session_scheduled') {
+        const closed = ['completed', 'cancelled'].includes(booking.status);
+        return res.status(409).json({ error: closed ? `This session is ${booking.status}` : 'This session is not confirmed yet' });
+      }
+      res.json(await joinCall({ sessionId: booking.booking_id, fallbackUrl: benchMeetUrl(booking.booking_id), user: req.user, isHost }));
+    } catch (err) {
+      console.error('GET /bench/bookings/:id/join:', err.message);
+      res.status(502).json({ error: "We couldn't open the video room. Please try again in a moment." });
     }
   });
 
@@ -328,7 +413,8 @@ module.exports = function (sql) {
     async (req, res) => {
       const { status, intake_notes, session_notes, confirmed_date, confirmed_slot } = req.body;
       try {
-        await sql`
+        const [before] = await sql`SELECT * FROM bench_bookings WHERE booking_id = ${req.params.id}`;
+        const [after] = await sql`
           UPDATE bench_bookings SET
             status         = COALESCE(${status || null}, status),
             intake_notes   = COALESCE(${intake_notes || null}, intake_notes),
@@ -337,7 +423,9 @@ module.exports = function (sql) {
             confirmed_slot = COALESCE(${confirmed_slot || null}, confirmed_slot),
             updated_at     = NOW()
           WHERE booking_id = ${req.params.id}
+          RETURNING *
         `;
+        if (before && after) await Promise.all([notifyBookingChange(before, after), notifyJudge(before, after)]);
         res.json({ success: true });
       } catch (err) {
         console.error('PATCH /bench/admin/bookings/:id:', err);
@@ -670,14 +758,16 @@ module.exports = function (sql) {
         return res.status(404).json({ error: 'Booking not found or unauthorized' });
       }
 
-      await sql`
+      const [after] = await sql`
         UPDATE bench_bookings SET
           status         = COALESCE(${status || null}, status),
           judge_notes    = COALESCE(${judge_notes || null}, judge_notes),
           session_notes  = COALESCE(${session_notes || null}, session_notes),
           updated_at     = NOW()
         WHERE booking_id = ${req.params.id}
+        RETURNING *
       `;
+      await notifyBookingChange(bookings[0], after);
 
       res.json({ success: true });
     } catch (err) {
@@ -815,6 +905,9 @@ module.exports = function (sql) {
         UPDATE bench_judge_slots SET slots_booked = GREATEST(slots_booked - 1, 0)
         WHERE judge_id = ${booking.judge_id} AND month_year = ${monthYear}
       `;
+
+      const [judge] = await sql`SELECT user_id FROM bench_judges WHERE judge_id = ${booking.judge_id}`;
+      await notify(sql, judge?.user_id, { title: 'Bench Session Cancelled', message: `The client cancelled ${booking.booking_ref} for ${formatWhen(booking.preferred_date, booking.preferred_slot)}.`, type: 'bench', path: '/judge/dashboard', button: 'Open dashboard' });
 
       res.json({ success: true });
     } catch (err) {

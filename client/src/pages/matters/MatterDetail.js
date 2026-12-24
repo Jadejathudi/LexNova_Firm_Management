@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
+import { useChat, formatMessageTime } from '../../utils/useChat';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F4F6FB';
 
@@ -23,13 +24,13 @@ export default function MatterDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const chatEndRef = useRef(null);
+  const chatListRef = useRef(null);
 
   const [matter, setMatter] = useState(null);
   const [tab, setTab] = useState('details');
   const [notes, setNotes] = useState([]);
   const [documents, setDocuments] = useState([]);
-  const [messages, setMessages] = useState([]);
+  const { messages, loading: chatLoading, error: chatError, sending: sendingMsg, send } = useChat('matter', id, tab === 'chat');
   const [loading, setLoading] = useState(true);
 
   // Notes state
@@ -44,7 +45,6 @@ export default function MatterDetail() {
 
   // Chat state
   const [chatMsg, setChatMsg] = useState('');
-  const [sendingMsg, setSendingMsg] = useState(false);
 
   // Convert to case state
   const [showConvert, setShowConvert] = useState(false);
@@ -75,10 +75,7 @@ export default function MatterDetail() {
       const d = await api.getMatterDocumentsList(id).catch(() => []);
       setDocuments(d);
     } else if (t === 'chat') {
-      const msgs = await api.getMatterChat(id).catch(() => []);
-      setMessages(msgs);
       setMatter(m => m ? { ...m, unread_count: 0 } : m);
-      setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
     }
   }, [id]);
 
@@ -89,6 +86,11 @@ export default function MatterDetail() {
   useEffect(() => {
     loadTab(tab).catch(console.error);
   }, [tab, loadTab]);
+
+  const lastMessageId = messages[messages.length - 1]?.message_id;
+  useEffect(() => {
+    if (chatListRef.current) chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
+  }, [lastMessageId]);
 
   useEffect(() => {
     if (canManageTeam) {
@@ -173,14 +175,7 @@ export default function MatterDetail() {
   };
 
   const sendMessage = async () => {
-    if (!chatMsg.trim()) return;
-    setSendingMsg(true);
-    try {
-      await api.sendMatterMessage(id, { content: chatMsg.trim() });
-      setChatMsg('');
-      await loadTab('chat');
-    } catch (err) { alert(err.message); }
-    finally { setSendingMsg(false); }
+    if (await send(chatMsg)) setChatMsg('');
   };
 
   const convertToCase = async (e) => {
@@ -486,9 +481,9 @@ export default function MatterDetail() {
       {/* ── Chat Tab ── */}
       {tab === 'chat' && (
         <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', height: 500 }}>
-          <div style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div ref={chatListRef} style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
             {messages.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#94A3B8', margin: 'auto' }}>No messages yet. Start the conversation.</div>
+              <div style={{ textAlign: 'center', color: '#94A3B8', margin: 'auto' }}>{chatLoading ? 'Loading messages…' : chatError ? '' : 'No messages yet. Start the conversation.'}</div>
             ) : messages.map(m => {
               const isMe = m.sender_id === user?.user_id;
               return (
@@ -500,18 +495,18 @@ export default function MatterDetail() {
                   </div>
                   <div style={{ maxWidth: '65%' }}>
                     <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 3, textAlign: isMe ? 'right' : 'left' }}>
-                      {m.sender_name} · {new Date(m.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                      {m.sender_name} · {formatMessageTime(m.created_at)}
                     </div>
                     <div style={{ padding: '10px 14px', borderRadius: isMe ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                      background: isMe ? NAVY : BG, color: isMe ? '#fff' : '#334155', fontSize: 14, lineHeight: 1.5 }}>
+                      background: isMe ? NAVY : BG, color: isMe ? '#fff' : '#334155', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
                       {m.content}
                     </div>
                   </div>
                 </div>
               );
             })}
-            <div ref={chatEndRef} />
           </div>
+          {chatError && <div className="chat-error" role="alert">{chatError}</div>}
           <div style={{ borderTop: '1px solid #E2E8F0', padding: '12px 16px', display: 'flex', gap: 10, alignItems: 'flex-end' }}>
             <textarea value={chatMsg} onChange={e => setChatMsg(e.target.value)} placeholder="Type a message…"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}

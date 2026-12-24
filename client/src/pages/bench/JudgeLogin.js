@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { C } from './benchConstants';
 
@@ -95,6 +95,9 @@ export default function JudgeLogin() {
             {loading ? 'Signing in…' : 'Sign In →'}
           </button>
         </form>
+        <p style={{ textAlign: 'center', fontSize: 13, marginTop: 16 }}>
+          <Link to="/forgot-password" state={{ email }} style={{ color: C.gold }}>Forgot password?</Link>
+        </p>
 
         <div style={{ borderTop: `1px solid ${C.border}`, marginTop: '24px', paddingTop: '24px', textAlign: 'center' }}>
           <p style={{ fontSize: 12, color: C.gray, lineHeight: 1.6, marginBottom: 0 }}>

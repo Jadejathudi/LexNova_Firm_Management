@@ -10,6 +10,9 @@ export const ROLE_HOME = {
   client: '/dashboard',
 };
 
+// Roles that can use chat. Billing and reception can't: the server refuses them.
+export const CHAT_ROLES = ['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge', 'client'];
+
 export function homeFor(role) {
   return ROLE_HOME[role] || '/dashboard';
 }

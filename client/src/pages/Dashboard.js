@@ -132,20 +132,17 @@ export default function Dashboard() {
                             📅 Please join on <strong>{formatDate(session.scheduled_date)}</strong> at <strong>{formatTime12h(session.scheduled_time)}</strong>
                           </div>
                           <div style={{ fontSize: '11px', color: '#3B82F6', marginTop: '2px' }}>
-                            Opens in Jitsi Meet. The first person to join may be asked to sign in.
+                            Opens your private video room in ClearCase.
                           </div>
                         </div>
                         <a
-                          href={session.meeting_link}
+                          href={`/call/${session.session_id}`}
                           target="_blank"
                           rel="noreferrer"
                           style={{ padding: '9px 18px', background: '#1A73E8', color: '#fff', borderRadius: '8px', fontWeight: 700, fontSize: '13px', textDecoration: 'none', whiteSpace: 'nowrap' }}
                         >
                           Join Meeting →
                         </a>
-                      </div>
-                      <div style={{ padding: '8px 14px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', letterSpacing: '0.02em' }}>
-                        {session.meeting_link}
                       </div>
                     </div>
                   ) : (

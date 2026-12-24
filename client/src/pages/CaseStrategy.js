@@ -96,7 +96,7 @@ export default function CaseStrategy() {
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button onClick={addQuestion} style={{ padding: '10px 18px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>💾 Save to My Notes</button>
               <button style={{ padding: '10px 18px', background: GRAD, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>📤 Share with Advocate</button>
-              <button onClick={() => navigate('/intelligence')} style={{ padding: '10px 18px', background: 'transparent', border: `1.5px solid ${NAVY}`, color: NAVY, borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>🤖 Get AI Suggestions</button>
+              <button onClick={() => navigate('/intelligence')} style={{ padding: '10px 18px', background: 'transparent', border: `1.5px solid ${NAVY}`, color: NAVY, borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>See Sample Questions</button>
             </div>
           </div>
         )}

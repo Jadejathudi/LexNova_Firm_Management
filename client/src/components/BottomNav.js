@@ -2,10 +2,13 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { homeFor, CRM_PAGE_ROLES } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
+import { useUnread } from '../context/UnreadContext';
+import { UnreadBadge } from './NavIcons';
 
 export default function BottomNav() {
   const location = useLocation();
   const { user, isInternal } = useAuth();
+  const { messages } = useUnread();
 
   if (!user) return null;
 
@@ -15,6 +18,7 @@ export default function BottomNav() {
     NAV_ITEMS = [
       { path: '/judge/dashboard', icon: '🏛', label: 'Sessions' },
       { path: '/bench', icon: '⚖', label: 'The Bench' },
+      { path: '/chat', icon: '💬', label: 'Chat' },
       { path: '/profile', icon: '👤', label: 'Profile' },
     ];
   } else if (isInternal && user.role.includes('advocate')) {
@@ -54,7 +58,7 @@ export default function BottomNav() {
         <Link key={item.path} to={item.path}
           className={(item.path === '/crm' ? location.pathname === '/crm' : location.pathname.startsWith(item.path)) ? 'active' : ''}
           style={{ textDecoration: 'none' }}>
-          <span>{item.icon}</span>
+          <span style={{ position: 'relative' }}>{item.icon}{item.path === '/chat' && <UnreadBadge count={messages} />}</span>
           {item.label}
         </Link>
       ))}

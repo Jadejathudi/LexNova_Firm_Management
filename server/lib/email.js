@@ -101,11 +101,11 @@ async function deliveryResult(id) {
 }
 
 // Resend: https://resend.com/docs/api-reference/emails/send-email
-async function sendWithResend({ to, subject, text, html }) {
+async function sendWithResend({ to, subject, text, html, attachments }) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: resendHeaders(),
-    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], reply_to: process.env.EMAIL_REPLY_TO || undefined, subject, text, html }),
+    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], reply_to: process.env.EMAIL_REPLY_TO || undefined, subject, text, html, attachments: attachments?.map(a => ({ filename: a.filename, content: a.content.toString('base64') })) }),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Email service answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -114,7 +114,7 @@ async function sendWithResend({ to, subject, text, html }) {
 
 // Gmail, signed in with an app password: https://support.google.com/accounts/answer/185833
 // Gmail always sends from the account itself, so EMAIL_FROM is not used here.
-async function sendWithGmail({ to, subject, text, html }) {
+async function sendWithGmail({ to, subject, text, html, attachments }) {
   const user = process.env.GMAIL_USER.trim();
   const transport = nodemailer.createTransport({
     service: 'gmail',
@@ -123,20 +123,20 @@ async function sendWithGmail({ to, subject, text, html }) {
     greetingTimeout: SEND_TIMEOUT_MS,
     socketTimeout: SEND_TIMEOUT_MS,
   });
-  await transport.sendMail({ from: { name: 'ClearCase', address: user }, to, replyTo: process.env.EMAIL_REPLY_TO || undefined, subject, text, html });
+  await transport.sendMail({ from: { name: 'ClearCase', address: user }, to, replyTo: process.env.EMAIL_REPLY_TO || undefined, subject, text, html, attachments });
 }
 
-// sendEmail({ to, subject, title, lines, code, path, button })
+// sendEmail({ to, subject, title, lines, code, path, button, attachments: [{ filename, content: Buffer }] })
 // Returns Resend's id for the email, for deliveryResult(); nothing with Gmail or without email settings.
-async function sendEmail({ to, subject, ...content }) {
+async function sendEmail({ to, subject, attachments, ...content }) {
   const mode = deliveryMode();
   const { text, html } = render(content);
   if (mode === 'console') {
-    console.log(`\n[EMAIL not sent: no email settings] To: ${to}\nSubject: ${subject}\n${text}\n`);
+    console.log(`\n[EMAIL not sent: no email settings] To: ${to}\nSubject: ${subject}\n${text}\n${attachments?.length ? `Attached: ${attachments.map(a => a.filename).join(', ')}\n` : ''}`);
     return undefined;
   }
   if (NO_MAILBOX.test(to)) return undefined;
-  return chooseSender()({ to, subject, text, html });
+  return chooseSender()({ to, subject, text, html, attachments: attachments?.length ? attachments : undefined });
 }
 
 module.exports = { sendEmail, deliveryMode, looksValid, deliveryResult };

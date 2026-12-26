@@ -7,11 +7,12 @@ const { inBackground } = require('./background');
 
 // users: user ids (empty and repeated ones are ignored)
 // { title, message, type, path, button }; path is the page the email button opens
+// lines, attachments: what the email says instead of message, and files to send with it
 // once: an id for messages that must not repeat; a second call with the same id does nothing
 // email: false saves the in-app notification only
 // wait: true waits for the email too, for sending many one after another
 // Returns how many people were notified
-async function notify(sql, users, { title, message, type, path, button, once, email = true, wait = false }) {
+async function notify(sql, users, { title, message, type, path, button, lines = [message], attachments, once, email = true, wait = false }) {
   const ids = [...new Set([].concat(users).filter(Boolean))];
   let count = 0;
   await Promise.all(ids.map(async (user_id) => {
@@ -29,7 +30,7 @@ async function notify(sql, users, { title, message, type, path, button, once, em
       if (added.length === 0) return;
       count += 1;
       if (!email || recent.length > 0) return;
-      const sending = sendEmail({ to: user.email, subject: title, title, lines: [message], path, button });
+      const sending = sendEmail({ to: user.email, subject: title, title, lines, path, button, attachments });
       await (wait ? sending : inBackground(sending, `[NOTIFY] ${type} email`));
     } catch (err) {
       console.error(`[NOTIFY] ${type}:`, err.message);

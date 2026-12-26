@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import InvoicePdfButton from '../components/InvoicePdfButton';
 import { useChat, formatMessageTime } from '../utils/useChat';
 import Icon, { withIcon } from '../components/Icon';
 
@@ -688,8 +689,10 @@ export default function CaseDetail() {
                 </div>
               </div>
               <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 8 }}>
-                Base: ₹{inv.amount_base?.toLocaleString('en-IN')} + GST: ₹{inv.gst_amount?.toLocaleString('en-IN')}
+                {inv.description}
+                {inv.gst_amount > 0 && <div>Base: ₹{inv.amount_base?.toLocaleString('en-IN')} + GST: ₹{inv.gst_amount?.toLocaleString('en-IN')}</div>}
               </div>
+              <InvoicePdfButton invoiceId={inv.invoice_id} number={inv.invoice_number} style={{ marginTop: 10 }} />
               {user?.role === 'client' && ['sent', 'overdue'].includes(inv.status) && (
                 upi.payments[inv.invoice_id] === 'submitted'
                   ? <div style={{ marginTop: 10 }}><span className="badge badge-pending">Payment being checked</span></div>

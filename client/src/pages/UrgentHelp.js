@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { useFees, inr } from '../utils/fees';
 import Icon from '../components/Icon';
 
 const SUPPORT_PHONE = '+91 9701833676', SUPPORT_HOURS = 'Mon–Sat, 9 AM–6 PM IST';
@@ -34,73 +35,68 @@ export default function UrgentHelp() {
   const [form, setForm] = useState({ matter_type: '', description: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [sentTo, setSentTo] = useState(null); // the phone number we will call
+  const fees = useFees();
+  const client = user?.role === 'client';
 
   useEffect(() => {
-    if (user) api.getMe().then(setAccount).catch(() => setError("We couldn't load your details. Please refresh the page or call us."));
-  }, [user]);
+    if (client) api.getMe().then(setAccount).catch(() => setError("We couldn't load your details. Please refresh the page or call us."));
+  }, [client]);
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     setSending(true);
     try {
-      const result = await api.requestUrgentHelp(form);
-      setSentTo(result.phone);
-      window.scrollTo(0, 0);
+      const { order_id } = await api.requestUrgentHelp(form);
+      navigate(`/pay/booking/${order_id}`);
     } catch (err) {
       setError(err.message);
-    } finally {
       setSending(false);
     }
   };
+
+  // Why the form can't be used, if it can't
+  const blocked = user && !client ? 'Only client accounts can ask for urgent help.'
+    : fees && !fees.enabled ? 'Online requests are not available right now. Please call us.' : null;
 
   return (
     <div style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
       <PublicNavbar />
       <div style={{ minHeight: '90vh', background: '#0D0D0D', padding: '36px 20px' }}>
         <div style={{ maxWidth: '480px', margin: '0 auto' }}>
-          {sentTo ? (
-            <div role="status" style={{ textAlign: 'center', marginBottom: '26px' }}>
-              <div style={{ fontSize: '46px', marginBottom: '16px' }}><Icon e="✅" /></div>
-              <h1 style={{ color: '#fff', fontSize: '24px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>Request received</h1>
-              <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Our team will call you on <strong style={{ color: '#fff' }}>{sentTo}</strong> as soon as possible. We are available {SUPPORT_HOURS}; requests sent outside these hours are handled when we reopen.</p>
-            </div>
-          ) : (
-            <>
-              <div onClick={() => navigate('/')} style={{ color: MUTED, fontSize: '14px', cursor: 'pointer', marginBottom: '26px' }}>← Back</div>
-              <div style={{ textAlign: 'center', marginBottom: '26px' }}>
-                <div style={{ display: 'inline-flex', background: 'rgba(220,38,38,.15)', border: '1px solid rgba(220,38,38,.4)', borderRadius: '20px', padding: '6px 18px', marginBottom: '14px', color: '#FCA5A5', fontSize: '13px', fontWeight: 700 }}><Icon e="🚨" /> URGENT ASSISTANCE</div>
-                <h1 style={{ color: '#fff', fontSize: '26px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '8px' }}>Need urgent legal help?</h1>
-                <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Tell us what happened and our team will call you to put you in touch with an advocate.</p>
-              </div>
+          <div onClick={() => navigate('/')} style={{ color: MUTED, fontSize: '14px', cursor: 'pointer', marginBottom: '26px' }}>← Back</div>
+          <div style={{ textAlign: 'center', marginBottom: '26px' }}>
+            <div style={{ display: 'inline-flex', background: 'rgba(220,38,38,.15)', border: '1px solid rgba(220,38,38,.4)', borderRadius: '20px', padding: '6px 18px', marginBottom: '14px', color: '#FCA5A5', fontSize: '13px', fontWeight: 700 }}><Icon e="🚨" /> URGENT ASSISTANCE</div>
+            <h1 style={{ color: '#fff', fontSize: '26px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '8px' }}>Need urgent legal help?</h1>
+            <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Tell us what happened and pay {fees ? inr(fees.urgent_fee) : 'the fee'} by UPI. An advocate will call you within 10 to 25 minutes of us confirming the payment.</p>
+          </div>
 
-              {user ? (
-                <form onSubmit={submit} style={CARD}>
-                  <label style={LABEL} htmlFor="urgent-type">Type of matter</label>
-                  <select id="urgent-type" required value={form.matter_type} onChange={e => setForm(f => ({ ...f, matter_type: e.target.value }))} style={FIELD}>
-                    <option value="">Choose one</option>
-                    {MATTER_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                  <label style={LABEL} htmlFor="urgent-text">What happened?</label>
-                  <textarea id="urgent-text" required rows="4" maxLength={2000} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="For example: my brother was arrested this morning" style={{ ...FIELD, resize: 'vertical' }} />
-                  {account && (
-                    <p style={{ color: MUTED, fontSize: '13px', lineHeight: 1.6, marginBottom: '14px' }}>
-                      We will call <strong style={{ color: '#fff' }}>{account.full_name}</strong> on <strong style={{ color: '#fff' }}>{account.phone || 'no number saved'}</strong>. <Link to="/profile" style={{ color: '#7FBDE8' }}>Change number</Link>
-                    </p>
-                  )}
-                  {error && <div className="error-msg" role="alert">{error}</div>}
-                  <button type="submit" disabled={sending} style={BUTTON}>{sending ? 'Sending…' : 'Request Urgent Help →'}</button>
-                </form>
-              ) : (
-                <div style={{ ...CARD, textAlign: 'center' }}>
-                  <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7, marginBottom: '14px' }}>Sign in so we know who to call. You will come straight back here.</p>
-                  <button onClick={() => navigate('/login', { state: { from: '/urgent', message: 'Sign in to send your urgent request' } })} style={BUTTON}>Sign in to continue →</button>
-                </div>
+          {blocked ? (
+            <div role="status" style={{ ...CARD, color: '#fff', textAlign: 'center' }}>{blocked}</div>
+          ) : user ? (
+            <form onSubmit={submit} style={CARD}>
+              <label style={LABEL} htmlFor="urgent-type">Type of matter</label>
+              <select id="urgent-type" required value={form.matter_type} onChange={e => setForm(f => ({ ...f, matter_type: e.target.value }))} style={FIELD}>
+                <option value="">Choose one</option>
+                {MATTER_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <label style={LABEL} htmlFor="urgent-text">What happened?</label>
+              <textarea id="urgent-text" required rows="4" maxLength={2000} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="For example: my brother was arrested this morning" style={{ ...FIELD, resize: 'vertical' }} />
+              {account && (
+                <p style={{ color: MUTED, fontSize: '13px', lineHeight: 1.6, marginBottom: '14px' }}>
+                  We will call <strong style={{ color: '#fff' }}>{account.full_name}</strong> on <strong style={{ color: '#fff' }}>{account.phone || 'no number saved'}</strong>. <Link to="/profile" style={{ color: '#7FBDE8' }}>Change number</Link>
+                </p>
               )}
-              <p style={{ color: MUTED, fontSize: '12px', lineHeight: 1.7, textAlign: 'center', marginBottom: '16px' }}>No payment is taken here. Any consultation fee is payable to the advocate. ClearCase is not a law firm and does not give legal advice.</p>
-            </>
+              {error && <div className="error-msg" role="alert">{error}</div>}
+              <button type="submit" disabled={sending} style={BUTTON}>{sending ? 'Sending…' : 'Continue to payment →'}</button>
+            </form>
+          ) : (
+            <div style={{ ...CARD, textAlign: 'center' }}>
+              <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7, marginBottom: '14px' }}>Sign in so we know who to call. You will come straight back here.</p>
+              <button onClick={() => navigate('/login', { state: { from: '/urgent', message: 'Sign in to send your urgent request' } })} style={BUTTON}>Sign in to continue →</button>
+            </div>
           )}
+          <p style={{ color: MUTED, fontSize: '12px', lineHeight: 1.7, textAlign: 'center', marginBottom: '16px' }}>Payments are checked {SUPPORT_HOURS}. A payment made outside these hours is confirmed when we reopen. ClearCase is not a law firm and does not give legal advice.</p>
           <CallUs />
         </div>
       </div>

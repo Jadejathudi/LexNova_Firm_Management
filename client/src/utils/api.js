@@ -25,7 +25,7 @@ async function apiFetch(endpoint, options = {}) {
   } catch {
     data = {};
   }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { data });
   return data;
 }
 
@@ -128,7 +128,21 @@ export const api = {
   createInvoice: (data) => apiFetch('/invoices', { method: 'POST', body: JSON.stringify(data) }),
   updateInvoiceStatus: (id, status) => apiFetch(`/invoices/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
+  getInvoiceTargets: () => apiFetch('/invoices/targets'),
+  downloadInvoice: async (id, number = 'invoice') => {
+    const res = await fetch(`${API_BASE}/invoices/${id}/pdf`, { headers: { Authorization: `Bearer ${localStorage.getItem('clearcase_token')}` } });
+    if (!res.ok) throw new Error('Could not download the invoice');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await res.blob());
+    link.download = `${number}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  },
+
   // UPI payments
+  getFees: () => apiFetch('/payments/fees'),
+  getBookingToPay: (id) => apiFetch(`/payments/order/${id}`),
+  submitBookingPayment: (id, utr) => apiFetch(`/payments/order/${id}`, { method: 'POST', body: JSON.stringify({ utr }) }),
   getPaymentSettings: () => apiFetch('/payments/settings'),
   savePaymentSettings: (data) => apiFetch('/payments/settings', { method: 'PUT', body: JSON.stringify(data) }),
   getMyPayments: () => apiFetch('/payments/mine'),

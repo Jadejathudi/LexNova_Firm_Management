@@ -7,9 +7,6 @@ const createLimits = require('../lib/limits');
 const { looksValid } = require('../lib/email');
 const { notifyWelcome, notifyPasswordChanged } = require('../lib/notify');
 
-// Types the consultations table accepts
-const GUEST_MATTER_TYPES = ['criminal', 'civil', 'corporate', 'family', 'real_estate', 'other'];
-
 module.exports = function (sql) {
   const router = express.Router();
   const codes = createCodes(sql);
@@ -21,40 +18,6 @@ module.exports = function (sql) {
     console.error('[AUTH]', err);
     res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
-
-  // POST /api/auth/guest-book — signed-in users only; the booker is always the account holder
-  router.post('/guest-book', authenticateToken, async (req, res) => {
-    const { matter_type, description, urgency, consultation_mode, preferred_date, preferred_time } = req.body;
-
-    if (!matter_type || !preferred_date || !preferred_time) {
-      return res.status(400).json({ error: 'Matter type, preferred date and time are required' });
-    }
-    const normalizedType = String(matter_type).trim().toLowerCase();
-    if (!GUEST_MATTER_TYPES.includes(normalizedType)) {
-      return res.status(400).json({ error: `Matter type must be one of: ${GUEST_MATTER_TYPES.join(', ')}` });
-    }
-
-    const consultation_id = uuidv4();
-    const normalizedUrgency = urgency === 'urgent' ? 'high' : urgency === 'standard' ? 'normal' : urgency || 'normal';
-    const normalizedMode = ['video', 'phone', 'office'].includes(consultation_mode) ? consultation_mode : 'video';
-
-    try {
-      const bookers = await sql`SELECT full_name, phone FROM users WHERE user_id = ${req.user.user_id} AND is_active = 1`;
-      if (bookers.length === 0) return res.status(401).json({ error: 'Please sign in to book' });
-
-      await sql`
-        INSERT INTO consultations (consultation_id, guest_name, guest_phone, matter_type, description, urgency, consultation_mode, preferred_date, preferred_time)
-        VALUES (${consultation_id}, ${bookers[0].full_name}, ${bookers[0].phone}, ${normalizedType}, ${description || null}, ${normalizedUrgency}, ${normalizedMode}, ${preferred_date}, ${preferred_time})
-      `;
-      res.status(201).json({
-        booking_id: consultation_id,
-        confirmation: `Consultation booked for ${preferred_date} at ${preferred_time}`,
-        message: 'Your free 30-minute consultation is confirmed. An advocate will be assigned within 2 hours.',
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
 
   // POST /api/auth/register — emails a code; the account is created by /register/verify
   router.post('/register', async (req, res) => {

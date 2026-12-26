@@ -232,7 +232,10 @@ module.exports = function (sql) {
                 ${matter.brief || null}, 'intake', ${court_name || null}, ${opposing_party || null}, ${urgency || 'standard'})
       `);
 
-      await sql`UPDATE matters SET case_id = ${case_id}, updated_at = NOW() WHERE matter_id = ${req.params.id}`;
+      await sql.transaction([
+        sql`UPDATE matters SET case_id = ${case_id}, updated_at = NOW() WHERE matter_id = ${req.params.id}`,
+        sql`UPDATE invoices SET matter_id = ${case_id} WHERE light_matter_id = ${req.params.id}`, // shown on both
+      ]);
 
       // Preserve advocate access on the new case — without this, advocates
       // linked via matter_advocates lose all access once the matter converts.

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
 import PaymentsToCheck from '../../components/PaymentsToCheck';
+import InvoicePdfButton from '../../components/InvoicePdfButton';
 import NewInvoiceForm from '../../components/NewInvoiceForm';
 
 export default function CRMFinance() {
@@ -27,6 +28,8 @@ export default function CRMFinance() {
   const totalPaid = invoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.total_amount, 0);
   const totalPending = invoices.filter(i => ['sent', 'overdue'].includes(i.status)).reduce((s, i) => s + i.total_amount, 0);
   const totalOverdue = invoices.filter(i => i.status === 'overdue').reduce((s, i) => s + i.total_amount, 0);
+
+  const hasGst = invoices.some(i => i.gst_amount > 0); // older invoices only
 
   const updateStatus = async (id, status) => {
     try {
@@ -82,8 +85,7 @@ export default function CRMFinance() {
             <th>Invoice #</th>
             <th>Matter</th>
             <th>Client</th>
-            <th>Amount</th>
-            <th>GST</th>
+            {hasGst && <><th>Amount</th><th>GST</th></>}
             <th>Total</th>
             <th>Status</th>
             <th>Due Date</th>
@@ -96,12 +98,12 @@ export default function CRMFinance() {
               <td><strong>{inv.invoice_number}</strong></td>
               <td>{inv.matter_number || inv.matter_title}</td>
               <td>{inv.client_name || '—'}</td>
-              <td>₹{inv.amount_base?.toLocaleString('en-IN')}</td>
-              <td>₹{inv.gst_amount?.toLocaleString('en-IN')}</td>
+              {hasGst && <><td>₹{inv.amount_base?.toLocaleString('en-IN')}</td><td>₹{inv.gst_amount?.toLocaleString('en-IN')}</td></>}
               <td><strong>₹{inv.total_amount?.toLocaleString('en-IN')}</strong></td>
               <td><span className={`badge badge-${inv.status}`}>{inv.status}</span></td>
               <td>{new Date(String(inv.due_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN')}</td>
               <td>
+                <InvoicePdfButton invoiceId={inv.invoice_id} number={inv.invoice_number} style={{ marginRight: 6 }} />
                 {inv.status === 'draft' && (
                   <button className="btn btn-sm btn-navy" onClick={() => updateStatus(inv.invoice_id, 'sent')}>Send</button>
                 )}

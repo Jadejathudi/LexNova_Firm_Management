@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
+import InvoicePdfButton from '../../components/InvoicePdfButton';
 import { useChat, formatMessageTime } from '../../utils/useChat';
 import Icon, { withIcon } from '../../components/Icon';
 
@@ -31,6 +32,7 @@ export default function MatterDetail() {
   const [tab, setTab] = useState('details');
   const [notes, setNotes] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [invoices, setInvoices] = useState([]);
   const { messages, loading: chatLoading, error: chatError, sending: sendingMsg, send } = useChat('matter', id, tab === 'chat');
   const [loading, setLoading] = useState(true);
 
@@ -75,6 +77,9 @@ export default function MatterDetail() {
     } else if (t === 'documents') {
       const d = await api.getMatterDocumentsList(id).catch(() => []);
       setDocuments(d);
+    } else if (t === 'billing') {
+      const rows = await api.getInvoices().catch(() => []);
+      setInvoices(rows.filter(i => i.light_matter_id === id));
     } else if (t === 'chat') {
       setMatter(m => m ? { ...m, unread_count: 0 } : m);
     }
@@ -201,6 +206,7 @@ export default function MatterDetail() {
     { key: 'details',   label: '📋 Details' },
     { key: 'documents', label: '📄 Documents' },
     { key: 'notes',     label: '📝 Notes' },
+    ...(['client', 'managing_partner'].includes(user?.role) ? [{ key: 'billing', label: '💰 Billing' }] : []),
     { key: 'chat',      label: matter.unread_count > 0 ? `💬 Chat (${matter.unread_count})` : '💬 Chat' },
   ];
 
@@ -411,6 +417,26 @@ export default function MatterDetail() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── Billing Tab ── */}
+      {tab === 'billing' && (
+        <div className="sheet" style={{ background: '#fff', padding: 24, minHeight: 340 }}>
+          <h3 style={{ margin: '0 0 16px', color: NAVY, fontSize: 16 }}>Invoices</h3>
+          {invoices.length === 0 && <div style={{ textAlign: 'center', color: '#94A3B8', padding: '30px 0' }}>No invoices yet.</div>}
+          {invoices.map(i => (
+            <div key={i.invoice_id} className="ui-list-row">
+              <div>
+                <strong>{i.invoice_number} · ₹{Number(i.total_amount).toLocaleString('en-IN')}</strong> <span className={`badge badge-${i.status}`}>{i.status}</span>
+                <div className="ui-muted">{i.description}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {user.role === 'client' && ['sent', 'overdue'].includes(i.status) && <button className="btn btn-primary btn-sm" onClick={() => navigate(`/pay/${i.invoice_id}`)}>Pay</button>}
+                <InvoicePdfButton invoiceId={i.invoice_id} number={i.invoice_number} />
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

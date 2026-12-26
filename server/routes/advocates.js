@@ -111,6 +111,9 @@ module.exports = function (sql) {
         SELECT scheduled_time FROM consultation_sessions
         WHERE advocate_id = ${id} AND scheduled_date = ${date}
           AND status NOT IN ('cancelled', 'completed')
+        UNION ALL
+        SELECT scheduled_time FROM booking_orders -- held for a client who is paying
+        WHERE advocate_id = ${id} AND scheduled_date = ${date}::text AND status <> 'confirmed' AND hold_until > NOW()
       `;
       const bookedSet = new Set(booked.map(s => s.scheduled_time));
 

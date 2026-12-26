@@ -82,7 +82,7 @@ export default function AILegalGuide() {
               {msg.escalate && (
                 <div className="ai-escalate">
                   <Icon e="⚠" /> For your specific situation, we recommend speaking with an advocate.{' '}
-                  <a href="/book" style={{ fontWeight: 600 }}>Book a Free Consultation →</a>
+                  <a href="/book" style={{ fontWeight: 600 }}>Book a Consultation →</a>
                 </div>
               )}
             </div>

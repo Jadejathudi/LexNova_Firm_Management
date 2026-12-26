@@ -10,7 +10,7 @@ ClearCase is a comprehensive legal services platform designed to connect clients
 - **Landing Page**: Dynamic hero section with rotating statistics, feature highlights, and clear call-to-actions
 - **Advocate Directory**: Browse and filter verified advocates by specialization, location, and availability
 - **Advocate Profiles**: Detailed profiles with experience, success rates, languages, and notable cases
-- **Free Consultation Booking**: 30-minute free consultations with selected advocates
+- **Paid Consultation Booking**: 30-minute consultations with a chosen advocate, confirmed once the UPI payment is checked
 - **User Registration**: Secure account creation with phone verification
 
 #### Client Dashboard
@@ -177,12 +177,19 @@ After setup, the following test accounts are available:
 - `POST /api/auth/logout` - User logout
 
 ### UPI Payment Endpoints
-Clients pay the firm's own UPI ID, number or QR code, then enter the reference number. Staff confirm it by hand. Run `npm run migrate:upi-payments` once per database first.
+Clients pay the firm's own UPI ID, number or QR code, then enter the reference number. Staff confirm it by hand. The database tables it needs are added automatically on deploy (see Database Updates).
 
-- `GET`, `PUT /api/payments/settings` - The firm's UPI details (managing partner)
+A client's consultation or Urgent Help request waits in `booking_orders` until its payment is confirmed. Confirming creates the booking, its matter and a paid invoice, and sends the client one email with the invoice attached (`server/lib/bookings.js`). A time is held for 30 minutes while the client pays. Staff book without paying. While UPI payments are off on the managing partner's profile, clients cannot book.
+
+- `GET /api/payments/fees` - Consultation and Urgent Help fees (public)
+- `GET`, `PUT /api/payments/settings` - UPI details, fees, and the name and address on invoices (managing partner)
+- `POST /api/consultations/requests`, `POST /api/consultations/urgent` - Ask for a booking; returns `order_id` to pay for (client)
+- `GET`, `POST /api/payments/order/:id` - Booking and UPI details; report a payment (client)
 - `GET`, `POST /api/payments/invoice/:id` - Invoice and UPI details; report a payment (client)
-- `GET /api/payments/mine` - Payment status of the client's invoices
+- `GET /api/payments/mine` - Payment status of the client's invoices, and bookings waiting for payment
 - `GET /api/payments`, `PATCH /api/payments/:id` - Reported payments; mark received or not received (managing partner, billing)
+- `GET /api/invoices/:id/pdf` - Download an invoice
+- `POST /api/invoices` - Raise an invoice for a case (`matter_id`) or a matter (`light_matter_id`). No GST is added for now
 
 ### Client Endpoints
 - `GET /api/matters` - Get user's matters
@@ -200,6 +207,10 @@ Clients pay the firm's own UPI ID, number or QR code, then enter the reference n
 - `GET /api/crm/clients` - Get all clients
 - `GET /api/crm/team` - Get team members
 - `GET /api/crm/finance` - Get financial data
+
+## Database Updates
+
+Every Vercel deploy of the server runs `server/db/migrate.js` first (the `vercel-build` script). It applies each step in its list once per database, using that environment's `DATABASE_URL`. If a step fails, the deploy stops and the live version keeps running. For a database used only on your own computer, run `npm run migrate` in `server`.
 
 ## Database Schema
 

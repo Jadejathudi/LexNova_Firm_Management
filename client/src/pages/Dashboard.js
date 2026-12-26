@@ -34,7 +34,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [upi, setUpi] = useState({ enabled: false, payments: {} });
+  const [upi, setUpi] = useState({ enabled: false, payments: {}, orders: [] });
 
   useEffect(() => {
     api.getClientDashboard()
@@ -81,6 +81,19 @@ export default function Dashboard() {
         <QuickAction icon="⚖" label="The Bench" sub="Opinion from a retired judge" onClick={() => navigate('/bench')} delay={120} />
         <QuickAction icon="👤" label="My profile" sub="Contact details and password" onClick={() => navigate('/profile')} delay={180} />
       </div>
+
+      {upi.orders.map(o => (
+        <div key={o.order_id} className="notice" style={{ background: 'var(--warn-bg)', color: '#7A5A1A', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span>
+            <strong>{o.kind === 'urgent' ? 'Urgent Help' : `Consultation with ${o.advocate_name || 'an advocate'}`}</strong>
+            {o.kind === 'consultation' && ` · ${formatDate(o.scheduled_date)}, ${formatTime12h(o.scheduled_time)}`} · ₹{Number(o.amount).toLocaleString('en-IN')}
+            {o.status === 'awaiting_payment' && (o.was_rejected ? ' · We could not confirm your payment' : ' · Not booked until you pay')}
+          </span>
+          {o.status === 'checking'
+            ? <span className="badge badge-pending">Payment being checked</span>
+            : <button className="btn btn-primary btn-sm" onClick={() => navigate(`/pay/booking/${o.order_id}`)}>{o.was_rejected ? 'Check the number' : 'Finish paying'}</button>}
+        </div>
+      ))}
 
       {pendingInvoices.length > 0 && (
         <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '12px 16px', borderRadius: 10, marginBottom: 20, fontSize: 14, color: '#92400E', fontWeight: 500 }}>

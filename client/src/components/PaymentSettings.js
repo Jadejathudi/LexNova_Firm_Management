@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import { Section, Skeleton } from './ui';
 
-const EMPTY = { is_enabled: false, payee_name: '', upi_id: '', mobile: '', qr_image: '' };
-const toForm = (s) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, s[k] || EMPTY[k]]));
+const EMPTY = { is_enabled: false, payee_name: '', upi_id: '', mobile: '', qr_image: '', consultation_fee: '', urgent_fee: '', invoice_name: '', invoice_address: '' };
+const toForm = (s) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, k === 'is_enabled' ? s[k] : String(s[k] ?? '')]));
 
-// The firm's own UPI details, on the managing partner's profile. Clients see them on the payment page.
+// The firm's own UPI details, booking fees and invoice name, on the managing partner's profile. Clients see them on the payment page.
 export default function PaymentSettings({ onToast }) {
   const [saved, setSaved] = useState(null);
   const [form, setForm] = useState(EMPTY);
@@ -39,7 +39,7 @@ export default function PaymentSettings({ onToast }) {
       const s = await api.savePaymentSettings(form);
       setSaved(s);
       setForm(toForm(s));
-      onToast('ok', s.is_enabled ? 'Saved. Clients can now pay by UPI' : 'Saved. UPI payments are off');
+      onToast('ok', s.is_enabled ? 'Saved. Clients can book and pay by UPI' : 'Saved. UPI payments are off, so clients cannot book');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -51,12 +51,12 @@ export default function PaymentSettings({ onToast }) {
 
   return (
     <Section
-      title="UPI payments"
-      subtitle="Where clients pay their invoices. Only signed-in clients with an invoice see these details"
+      title="Payments and fees"
+      subtitle="Where clients pay, what a booking costs, and who the invoice is from"
       action={saved && <span className={`badge ${saved.is_enabled ? 'badge-active' : 'badge-closed'}`}>{saved.is_enabled ? 'On' : 'Off'}</span>}
       delay={140}
     >
-      {!saved ? (error ? <div role="alert" className="ui-muted">Could not load the UPI details: {error}</div> : <Skeleton lines={3} />) : (
+      {!saved ? (error ? <div role="alert" className="ui-muted">Could not load the payment details: {error}</div> : <Skeleton lines={3} />) : (
         <form onSubmit={save}>
           <div className="ui-field-grid">
             <div className="form-group">
@@ -79,12 +79,28 @@ export default function PaymentSettings({ onToast }) {
                 {form.qr_image && <button type="button" className="btn btn-line btn-sm" onClick={() => set('qr_image', '')}>Remove QR code</button>}
               </div>
             </div>
+            <div className="form-group">
+              <label htmlFor="ps-fee">Consultation fee (₹)</label>
+              <input id="ps-fee" type="number" min="1" max="100000" step="0.01" value={form.consultation_fee} onChange={(e) => set('consultation_fee', e.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label htmlFor="ps-urgent">Urgent Help fee (₹)</label>
+              <input id="ps-urgent" type="number" min="1" max="100000" step="0.01" value={form.urgent_fee} onChange={(e) => set('urgent_fee', e.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label htmlFor="ps-inv-name">Name on invoices <span className="ui-muted">(the account name if empty)</span></label>
+              <input id="ps-inv-name" value={form.invoice_name} onChange={(e) => set('invoice_name', e.target.value)} maxLength={100} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="ps-inv-address">Address on invoices</label>
+              <textarea id="ps-inv-address" rows={3} value={form.invoice_address} onChange={(e) => set('invoice_address', e.target.value)} maxLength={300} />
+            </div>
           </div>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, marginBottom: 14 }}>
-            <input type="checkbox" checked={form.is_enabled} onChange={(e) => set('is_enabled', e.target.checked)} /> Let clients pay by UPI
+            <input type="checkbox" checked={form.is_enabled} onChange={(e) => set('is_enabled', e.target.checked)} /> Let clients book and pay by UPI
           </label>
           {error && <div role="alert" className="notice" style={{ background: 'var(--danger-bg)', color: '#8B2B25', marginBottom: 14 }}>{error}</div>}
-          <button type="submit" className="btn btn-primary" disabled={saving || !changed}>{saving ? 'Saving…' : 'Save UPI details'}</button>
+          <button type="submit" className="btn btn-primary" disabled={saving || !changed}>{saving ? 'Saving…' : 'Save payment details'}</button>
           <p className="ui-muted" style={{ margin: '12px 0 0' }}>Scan the QR code with your own phone after saving, and check that it opens your account.</p>
         </form>
       )}

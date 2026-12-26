@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../utils/api';
+import { useFees, inr } from '../utils/fees';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
 import Icon from '../components/Icon';
@@ -38,6 +39,7 @@ function renderStars(score) {
 }
 
 export default function AdvocateProfile() {
+  const fees = useFees();
   const navigate = useNavigate();
   const { id } = useParams();
   const [advocate, setAdvocate] = useState(null);
@@ -219,9 +221,9 @@ export default function AdvocateProfile() {
         <div style={{ position: 'sticky', top: '80px' }}>
           <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: `2px solid ${GOLD}` }}>
             <div style={{ background: '#FFF8E8', borderRadius: '8px', padding: '12px', textAlign: 'center', marginBottom: '18px' }}>
-              <div style={{ fontSize: '22px', fontWeight: 800, color: NAVY }}>FREE</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: NAVY }}>{fees ? inr(fees.consultation_fee) : 'Consultation'}</div>
               <div style={{ fontSize: '13px', color: '#7A5A00' }}>30-minute consultation</div>
-              <div style={{ fontSize: '12px', color: GRAY, marginTop: '2px' }}>No card · No commitment</div>
+              <div style={{ fontSize: '12px', color: GRAY, marginTop: '2px' }}>Pay by UPI when you book</div>
             </div>
             <div style={{ fontSize: '13px', color: GRAY, marginBottom: '16px', lineHeight: '1.8' }}>
               ✓ Video, phone, or in-person<br />
@@ -229,7 +231,7 @@ export default function AdvocateProfile() {
               ✓ Get clarity and a clear plan<br />
               ✓ Option to retain after
             </div>
-            <button className="btn btn-gold" onClick={() => navigate(`/book?advocateId=${a.advocate_id}`)} style={{ width: '100%', padding: '14px', fontSize: '15px' }}>Book Free 30 Minutes →</button>
+            <button className="btn btn-gold" onClick={() => navigate(`/book?advocateId=${a.advocate_id}`)} style={{ width: '100%', padding: '14px', fontSize: '15px' }}>Book 30 Minutes →</button>
             <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #F3F4F6', textAlign: 'center' }}>
               <div style={{ fontSize: '13px', fontWeight: 700, color: NAVY, marginBottom: '8px' }}>Or retain {displayName}</div>
               <button className="btn btn-outline" onClick={() => navigate(`/book?advocateId=${a.advocate_id}`)} style={{ width: '100%', padding: '10px', fontSize: '13px' }}>View Retainer Plans</button>

@@ -24,6 +24,7 @@ import SecureMessaging from './pages/SecureMessaging';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import PayInvoice from './pages/PayInvoice';
+import PayBooking from './pages/PayBooking';
 import AdvocateDashboard from './pages/AdvocateDashboard';
 import CRMLayout from './pages/crm/CRMLayout';
 import CRMHome from './pages/crm/CRMHome';
@@ -193,6 +194,9 @@ function AppRoutes() {
       } />
       <Route path="/consultation/:id" element={
         <PrivateRoute><ClientLayout><ConsultationDetails /></ClientLayout></PrivateRoute>
+      } />
+      <Route path="/pay/booking/:orderId" element={
+        <ClientRoute><ClientLayout><PayBooking /></ClientLayout></ClientRoute>
       } />
       <Route path="/pay/:invoiceId" element={
         <ClientRoute><ClientLayout><PayInvoice /></ClientLayout></ClientRoute>

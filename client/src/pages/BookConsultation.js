@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { useFees, inr } from '../utils/fees';
 import Logo from '../components/Logo';
 import Icon, { withIcon } from '../components/Icon';
 import bringIntoView from '../utils/bringIntoView';
@@ -46,6 +47,10 @@ export default function BookConsultation() {
   const { user, loading: authLoading } = useAuth();
   const query = new URLSearchParams(location.search);
   const advocateId = query.get('advocateId');
+
+  const fees = useFees();
+  const paying = user?.role === 'client'; // staff book without paying
+  const closed = Boolean(paying && fees && !fees.enabled);
 
   const [advocate, setAdvocate] = useState(null);
   const [submitted, setSubmitted] = useState(false);
@@ -165,6 +170,7 @@ export default function BookConsultation() {
         preferred_date: form.preferred_date,
         preferred_time: form.preferred_time,
       });
+      if (result.order_id) { navigate(`/pay/booking/${result.order_id}`); return; }
       setBooking({ ...result, ...form, advocate });
       setSubmitted(true);
     } catch (err) {
@@ -298,7 +304,7 @@ export default function BookConsultation() {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '28px', flexWrap: 'wrap', gap: '14px' }}>
               <div>
-                <h2 style={{ fontSize: '22px', color: NAVY, margin: '0 0 6px' }}>Book a Free Consultation</h2>
+                <h2 style={{ fontSize: '22px', color: NAVY, margin: '0 0 6px' }}>Book a Consultation</h2>
                 {advocate && (
                   <p style={{ color: GRAY, fontSize: '14px', margin: 0 }}>
                     with <strong>{advocate.full_name || advocate.name}</strong>
@@ -308,7 +314,7 @@ export default function BookConsultation() {
                 )}
               </div>
               <div style={{ padding: '10px 18px', borderRadius: '12px', background: '#FEF3C7', color: '#92400E', fontWeight: 700, fontSize: '13px', whiteSpace: 'nowrap' }}>
-                FREE · 30 MIN
+                {paying && fees ? `${inr(fees.consultation_fee)} · ` : ''}30 MIN
               </div>
             </div>
 
@@ -420,7 +426,7 @@ export default function BookConsultation() {
                 </div>
                 {form.consultation_mode === 'video' && (
                   <div style={{ marginTop: '10px', padding: '10px 14px', background: '#EFF6FF', borderRadius: '8px', fontSize: '12px', color: '#1D4ED8', lineHeight: 1.5 }}>
-                    <Icon e="📹" /> A video meeting room is created instantly on booking. It opens in Jitsi Meet — no Clear Case login needed inside the meeting.
+                    <Icon e="📹" /> {paying ? 'Your private video room is ready once your payment is confirmed. We will email you the link.' : 'A video meeting room is created instantly on booking.'}
                   </div>
                 )}
               </div>
@@ -541,14 +547,16 @@ export default function BookConsultation() {
             </div>
 
             {errorAt('submit')}
+            {closed && <div className="notice" role="status" style={{ background: 'var(--warn-bg)', color: '#7A5A1A', marginTop: 20 }}>Online booking is not available right now. Please call us to book.</div>}
             <button
               className="btn btn-gold"
               onClick={submitBooking}
-              disabled={submitting}
+              disabled={submitting || closed}
               style={{ marginTop: '28px', width: '100%', padding: '16px', fontSize: '16px', fontWeight: 700, opacity: submitting ? 0.7 : 1 }}
             >
-              {submitting ? 'Submitting…' : 'Request Consultation →'}
+              {submitting ? 'Submitting…' : paying ? 'Continue to payment →' : 'Book consultation →'}
             </button>
+            {paying && !closed && <p style={{ color: GRAY, fontSize: '13px', textAlign: 'center', margin: '12px 0 0' }}>We hold this time for 30 minutes while you pay by UPI. Your booking is confirmed once we have checked the payment.</p>}
 
           </div>
         </div>

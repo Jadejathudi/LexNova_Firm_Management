@@ -61,12 +61,13 @@ export default function BenchSchedule() {
   }, [judgeId, token, navigate]);
 
   // Re-fetch blocked slots when date changes
-  useEffect(() => {
+  const loadBlocked = () => {
     if (!form.selected_date || !judgeId) return;
     benchFetch(`/judges/${judgeId}/slots?date=${form.selected_date}`)
       .then(s => setSlots(prev => ({ ...prev, blocked_slots: s.blocked_slots })))
       .catch(() => {});
-  }, [form.selected_date, judgeId]);
+  };
+  useEffect(loadBlocked, [form.selected_date, judgeId]);
 
   async function handleSubmit() {
     if (isFull) return setError('This judge is fully booked for the month. Please choose another judge.');
@@ -102,6 +103,7 @@ export default function BenchSchedule() {
       }
       if (!res.ok) {
         const data = await res.json();
+        if (res.status === 409) { setF({ selected_slot: '' }); loadBlocked(); }
         throw new Error(data.error || 'Booking failed');
       }
       
@@ -208,7 +210,7 @@ export default function BenchSchedule() {
             {/* Date picker */}
             <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 4, padding: 20 }}>
               <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 15, color: C.parchment, marginBottom: 12 }}>2. Preferred date</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 5 }}>
+              <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 5 }}>
                 {slots.available_dates.map(date => {
                   const d = new Date(date + 'T12:00:00');
                   const day = d.toLocaleDateString('en-IN', { weekday: 'short' });
@@ -233,7 +235,7 @@ export default function BenchSchedule() {
             {/* Time slot picker */}
             <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 4, padding: 20 }}>
               <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 15, color: C.parchment, marginBottom: 12 }}>3. Preferred time</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                 {(slots.time_slots || []).map(slot => {
                   const isBlocked = slots.blocked_slots.includes(slot);
                   const isSel = form.selected_slot === slot;

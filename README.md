@@ -179,7 +179,7 @@ After setup, the following test accounts are available:
 ### UPI Payment Endpoints
 Clients pay the firm's own UPI ID, number or QR code, then enter the reference number. Staff confirm it by hand. The database tables it needs are added automatically on deploy (see Database Updates).
 
-A client's consultation or Urgent Help request waits in `booking_orders` until its payment is confirmed. Confirming creates the booking, its matter and a paid invoice, and sends the client one email with the invoice attached (`server/lib/bookings.js`). A time is held for 30 minutes while the client pays. Staff book without paying. While UPI payments are off on the managing partner's profile, clients cannot book.
+A client's consultation or Urgent Help request waits in `booking_orders` until its payment is confirmed. Confirming creates the booking, its matter and a paid invoice, and sends the client one email with the invoice attached (`server/lib/bookings.js`). A time is held for 30 minutes while the client pays. Staff book without paying. UPI payments are on unless the managing partner turns them off on their profile, but clients can book only once the account name and a UPI ID, mobile number or QR code are saved there.
 
 - `GET /api/payments/fees` - Consultation and Urgent Help fees (public)
 - `GET`, `PUT /api/payments/settings` - UPI details, fees, and the name and address on invoices (managing partner)
@@ -188,6 +188,7 @@ A client's consultation or Urgent Help request waits in `booking_orders` until i
 - `GET`, `POST /api/payments/invoice/:id` - Invoice and UPI details; report a payment (client)
 - `GET /api/payments/mine` - Payment status of the client's invoices, and bookings waiting for payment
 - `GET /api/payments`, `PATCH /api/payments/:id` - Reported payments; mark received or not received (managing partner, billing)
+- `GET /api/payments/refunds`, `PATCH /api/payments/refunds/:id` - Refunds for cancelled consultations; record that one was sent (managing partner, billing)
 - `GET /api/invoices/:id/pdf` - Download an invoice
 - `POST /api/invoices` - Raise an invoice for a case (`matter_id`) or a matter (`light_matter_id`). No GST is added for now
 
@@ -196,6 +197,11 @@ A client's consultation or Urgent Help request waits in `booking_orders` until i
 - `GET /api/matters/:id` - Get specific matter details
 - `GET /api/documents` - Get user's documents
 - `POST /api/messages` - Send message
+
+### Consultation Changes
+`PATCH /api/consultations/sessions/:id` with an `action` of `complete`, `move` or `cancel` (front desk, or the session's own advocate). Completing a paid consultation adds the fee to the advocate's pending earnings. Cancelling or declining a paid one records a refund to send (`server/lib/sessions.js`). Refunds are sent by hand outside ClearCase.
+
+Bookings must fall in the advocate's working hours (`server/lib/slots.js`). An advocate with open consultations cannot be deleted, and past ones are kept after a delete.
 
 ### Advocate Endpoints
 - `GET /api/advocate/requests` - Get consultation requests

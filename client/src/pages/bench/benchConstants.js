@@ -1,4 +1,5 @@
 import Icon, { withIcon } from '../../components/Icon';
+import { photoUrl } from '../../utils/api';
 // Shared constants and helpers for all Bench pages
 export const TIERS = {
   hc:       { label: 'Retired High Court Judge',    color: '#C4982A', bg: 'rgba(196,152,42,.1)',   border: 'rgba(196,152,42,.3)',   badge: 'High Court',    rank: 1 },
@@ -80,7 +81,7 @@ export function BenchAvatar({ judge, size = 64 }) {
           {judge.initials}
         </span>
         {judge.profile_photo && (
-          <img src={judge.profile_photo} alt={judge.name || ''} onError={event => { event.currentTarget.style.display = 'none'; }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 2 }} />
+          <img src={photoUrl(judge.profile_photo)} alt={judge.name || ''} loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 2 }} />
         )}
       </div>
       <div style={{

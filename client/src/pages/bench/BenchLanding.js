@@ -254,7 +254,7 @@ export default function BenchLanding() {
             <p style={{ fontSize: 12, color: C.gray, lineHeight: 1.65, maxWidth: 340 }}>{DISCLAIMER}</p>
           </div>
           <div style={{ fontSize: 12, color: C.gray, textAlign: 'right' }}>
-            <div>© 2025 ClearCase Technology Pvt. Ltd.</div>
+            <div>© {new Date().getFullYear()} ClearCase Technology Pvt. Ltd.</div>
             <div style={{ marginTop: 4 }}>clearcase.in · Hyderabad</div>
           </div>
         </div>

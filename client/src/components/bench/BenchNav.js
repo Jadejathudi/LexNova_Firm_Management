@@ -37,7 +37,7 @@ export default function BenchNav() {
     : location.pathname === path;
 
   return (
-    <nav style={{
+    <nav className="bench-nav" style={{
       background: C.charcoal, borderBottom: `1px solid ${C.border}`,
       padding: '0 48px', height: 62,
       display: 'flex', alignItems: 'center',
@@ -54,8 +54,9 @@ export default function BenchNav() {
         </div>
       </span>
 
-      <div style={{ width: 1, height: 26, background: C.border }} />
+      <div className="bench-nav-line" style={{ width: 1, height: 26, background: C.border }} />
 
+      <div className="bench-nav-links">
       {NAV_LINKS.filter(({ clientOnly }) => !clientOnly || (user && user.role !== 'judge')).map(({ label, path }) => (
         <span
           key={path}
@@ -69,12 +70,14 @@ export default function BenchNav() {
           onMouseLeave={e => e.target.style.color = isActive(path) ? C.gold : C.grayLight}
         >{label}</span>
       ))}
+      </div>
 
       <div style={{ flex: 1 }} />
 
       <NavIcons />
 
       <button
+        className="bench-nav-browse"
         onClick={() => navigate('/bench/directory')}
         style={{
           background: 'transparent', color: C.gold, border: `1.5px solid ${C.gold}`,

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
 import Logo from '../components/Logo';
 import { api } from '../utils/api';
+import { inr, useFees } from '../utils/fees';
 import Icon, { withIcon } from '../components/Icon';
 
 const TEAL = '#2E8E86', INK = '#1C2A40', INK_3 = '#121C2C';
@@ -75,6 +76,7 @@ function AdvocatePreviewCard({ advocate, onBook }) {
 
 export default function Landing() {
   const navigate = useNavigate();
+  const fees = useFees();
   const [storyIdx, setStoryIdx] = useState(0);
   const [advocates, setAdvocates] = useState([]);
 
@@ -266,7 +268,7 @@ export default function Landing() {
           <div style={{ fontSize: '32px', marginBottom: '12px' }}><Icon e="🚨" /></div>
           <h2 style={{ color: '#fff', fontSize: '28px', fontWeight: 700, marginBottom: '10px', fontFamily: "'Space Grotesk', sans-serif" }}>Facing an urgent legal situation?</h2>
           <p style={{ color: 'rgba(255,255,255,.58)', fontSize: '15px', lineHeight: 1.75, marginBottom: '8px' }}>Arrest. Property dispute. Legal notice. Send us an urgent request and our team will call you.</p>
-          <p style={{ color: 'rgba(255,255,255,.3)', fontSize: '12px', marginBottom: '24px' }}>No payment is taken online. Our team is available Mon–Sat, 9 AM–6 PM IST.</p>
+          <p style={{ color: 'rgba(255,255,255,.7)', fontSize: '13px', marginBottom: '24px' }}>{fees?.enabled ? `Urgent Help costs ${inr(fees.urgent_fee)}, paid online by UPI. We call you once your payment is confirmed.` : fees ? 'Online requests are not available right now. Please call us on +91 9701833676.' : ''} Our team is available Mon–Sat, 9 AM–6 PM IST.</p>
           <button onClick={() => navigate('/urgent')} style={{ padding: '15px 36px', fontSize: '15px', background: '#DC2626', color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
             Request Urgent Help →
           </button>
@@ -298,7 +300,7 @@ export default function Landing() {
           </div>
         </div>
         <div style={{ borderTop: '1px solid rgba(255,255,255,.1)', paddingTop: '20px', textAlign: 'center' }}>
-          <p style={{ color: 'rgba(255,255,255,.22)', fontSize: '12px', lineHeight: 1.7 }}>ClearCase is a technology platform. Not a law firm. Does not practice law. © 2025 ClearCase Technology Pvt. Ltd. · clearcase.in</p>
+          <p style={{ color: 'rgba(255,255,255,.22)', fontSize: '12px', lineHeight: 1.7 }}>ClearCase is a technology platform. Not a law firm. Does not practice law. © {new Date().getFullYear()} ClearCase Technology Pvt. Ltd. · clearcase.in</p>
         </div>
       </div>
     </div>

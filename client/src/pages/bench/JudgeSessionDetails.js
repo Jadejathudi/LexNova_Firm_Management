@@ -137,7 +137,7 @@ export default function JudgeSessionDetails() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status: newStatus, judge_notes: judgeNotes || null }),
       });
-      if (!res.ok) throw new Error('Failed to save changes');
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to save changes');
       setSession(prev => ({ ...prev, judge_notes: judgeNotes, status: newStatus }));
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -151,12 +151,14 @@ export default function JudgeSessionDetails() {
 
   const handleSaveCase = async () => {
     setSavingCase(true);
+    setError('');
     try {
-      await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
+      const saved = await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ case_summary: caseSummary || null, linked_matter_ref: matterRef || null }),
       });
+      if (!saved.ok) throw new Error((await saved.json().catch(() => ({}))).error || 'Failed to save the case details');
       const res = await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -359,7 +361,7 @@ export default function JudgeSessionDetails() {
                       />
                     </div>
                     <div style={{ marginBottom: 16 }}>
-                      <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.gray, marginBottom: 7 }}>Link to ClearCase Matter (optional)</label>
+                      <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.gray, marginBottom: 7 }}>This client's case number (optional)</label>
                       <input
                         type="text"
                         value={matterRef}

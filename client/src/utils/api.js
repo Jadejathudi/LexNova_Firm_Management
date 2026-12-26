@@ -1,5 +1,8 @@
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
+// Photos in lists come as links on the server, such as /api/advocates/…/photo
+export const photoUrl = (photo) => (photo?.startsWith('/api/') ? API_BASE.replace(/\/api\/?$/, '') + photo : photo);
+
 async function apiFetch(endpoint, options = {}) {
   const token = localStorage.getItem('clearcase_token');
   const headers = {
@@ -149,6 +152,8 @@ export const api = {
   getInvoiceToPay: (id) => apiFetch(`/payments/invoice/${id}`),
   submitPayment: (id, utr) => apiFetch(`/payments/invoice/${id}`, { method: 'POST', body: JSON.stringify({ utr }) }),
   getPayments: () => apiFetch('/payments'),
+  getRefunds: () => apiFetch('/payments/refunds'),
+  recordRefund: (id, reference) => apiFetch(`/payments/refunds/${id}`, { method: 'PATCH', body: JSON.stringify({ reference }) }),
   reviewPayment: (id, data) => apiFetch(`/payments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   // Clients
@@ -186,7 +191,8 @@ export const api = {
   requestUrgentHelp: (data) => apiFetch('/consultations/urgent', { method: 'POST', body: JSON.stringify(data) }),
   getMyConsultationRequests: () => apiFetch('/consultations/my-requests'),
   getAdvocateConsultationRequests: (advocateId) => apiFetch(`/consultations/requests/${advocateId}`),
-  updateConsultationRequestStatus: (requestId, status) => apiFetch(`/consultations/requests/${requestId}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  updateConsultationRequestStatus: (requestId, status, reason) => apiFetch(`/consultations/requests/${requestId}`, { method: 'PUT', body: JSON.stringify({ status, reason }) }),
+  updateConsultationSession: (sessionId, data) => apiFetch(`/consultations/sessions/${sessionId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   scheduleConsultationRequest: (requestId, data) => apiFetch(`/consultations/requests/${requestId}/schedule`, { method: 'POST', body: JSON.stringify(data) }),
   getConsultationSessions: (advocateId) => apiFetch(`/consultations/sessions/${advocateId}`),
   getConsultationSession: (sessionId) => apiFetch(`/consultations/${sessionId}/details`),

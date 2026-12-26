@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api } from '../utils/api';
+import { api, photoUrl } from '../utils/api';
 import { useFees, inr } from '../utils/fees';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
@@ -49,9 +49,13 @@ export default function AdvocateProfile() {
   const [earningsPeriod, setEarningsPeriod] = useState('month');
 
   const { user } = useAuth();
+  const [ownId, setOwnId] = useState(null); // the signed-in advocate's own profile
+  useEffect(() => {
+    if (['senior_advocate', 'junior_advocate'].includes(user?.role)) api.getProfile().then(p => setOwnId(p.details?.advocate_id)).catch(() => {});
+  }, [user?.role]);
   // Earnings are private: only the advocate themself and partners/advisors see them
   const canSeeEarnings = Boolean(user && advocate && (
-    ['managing_partner', 'advisor'].includes(user.role) || user.user_id === advocate.user_id
+    ['managing_partner', 'advisor'].includes(user.role) || ownId === advocate.advocate_id
   ));
 
   const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -134,7 +138,7 @@ export default function AdvocateProfile() {
 
   return (
     <div style={{ background: BG, minHeight: '100vh' }}>
-      <div style={{ background: NAVY, padding: '0 48px', height: '60px', display: 'flex', alignItems: 'center', gap: '32px' }}>
+      <div className="profile-bar" style={{ background: NAVY, padding: '0 48px', height: '60px', display: 'flex', alignItems: 'center', gap: '32px' }}>
         <span onClick={() => navigate('/')} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', color: WHITE, fontSize: '17px', fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif" }}>
           <Logo size={22} />
           ClearCase
@@ -148,7 +152,7 @@ export default function AdvocateProfile() {
         <div onClick={() => navigate('/advocates')} style={{ color: 'rgba(255,255,255,0.6)', fontSize: '14px', cursor: 'pointer', marginBottom: '20px' }}>← Back to Advocates</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', maxWidth: '1100px', margin: '0 auto' }}>
           {a.profile_photo
-            ? <img src={a.profile_photo} alt={displayName} style={{ width: '80px', height: '80px', borderRadius: '40px', objectFit: 'cover', flexShrink: 0, border: '3px solid rgba(255,255,255,0.2)' }} />
+            ? <img src={photoUrl(a.profile_photo)} alt={displayName} style={{ width: '80px', height: '80px', borderRadius: '40px', objectFit: 'cover', flexShrink: 0, border: '3px solid rgba(255,255,255,0.2)' }} />
             : <div style={{ width: '80px', height: '80px', borderRadius: '40px', background: GRAD, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#fff', fontSize: '28px', fontWeight: 700 }}>{initials}</div>
           }
           <div>

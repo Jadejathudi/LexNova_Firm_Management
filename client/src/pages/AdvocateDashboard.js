@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { StatTile, QuickAction, greeting as greet } from '../components/ui';
 import Icon, { withIcon } from '../components/Icon';
+import SessionActions from '../components/SessionActions';
 
 const NAVY = '#1C2A40';
 const GRAY = '#64748B';
@@ -289,7 +290,7 @@ export default function AdvocateDashboard() {
                 </div>
 
                 {/* Date & Time */}
-                <div style={{ background: '#F8FAFC', borderRadius: '9px', padding: '12px 14px', marginBottom: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
+                <div className="keep-cols" style={{ background: '#F8FAFC', borderRadius: '9px', padding: '12px 14px', marginBottom: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
                   <div><span style={{ color: '#94A3B8', fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>DATE</span><span style={{ fontWeight: 600, color: '#1C2A40' }}>{dateFormatted}</span></div>
                   <div><span style={{ color: '#94A3B8', fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>TIME</span><span style={{ fontWeight: 600, color: '#1C2A40' }}>{timeFormatted} · {session.duration_minutes} min</span></div>
                 </div>
@@ -351,6 +352,7 @@ export default function AdvocateDashboard() {
                 {session.notes && (
                   <div style={{ marginTop: '10px', fontSize: '12px', color: GRAY, fontStyle: 'italic', paddingLeft: '4px' }}>"{session.notes.length > 120 ? session.notes.slice(0, 120) + '…' : session.notes}"</div>
                 )}
+                <div style={{ marginTop: 14 }}><SessionActions key={`${session.scheduled_date}${session.scheduled_time}`} session={session} onDone={loadData} /></div>
               </div>
             );
           })}

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import { Section, Skeleton } from './ui';
 
-const EMPTY = { is_enabled: false, payee_name: '', upi_id: '', mobile: '', qr_image: '', consultation_fee: '', urgent_fee: '', invoice_name: '', invoice_address: '' };
+const EMPTY = { is_enabled: true, payee_name: '', upi_id: '', mobile: '', qr_image: '', consultation_fee: '', urgent_fee: '', invoice_name: '', invoice_address: '' };
 const toForm = (s) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, k === 'is_enabled' ? s[k] : String(s[k] ?? '')]));
 
 // The firm's own UPI details, booking fees and invoice name, on the managing partner's profile. Clients see them on the payment page.
@@ -39,7 +39,7 @@ export default function PaymentSettings({ onToast }) {
       const s = await api.savePaymentSettings(form);
       setSaved(s);
       setForm(toForm(s));
-      onToast('ok', s.is_enabled ? 'Saved. Clients can book and pay by UPI' : 'Saved. UPI payments are off, so clients cannot book');
+      onToast('ok', s.can_pay ? 'Saved. Clients can book and pay by UPI' : 'Saved. UPI payments are off, so clients cannot book');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -53,11 +53,12 @@ export default function PaymentSettings({ onToast }) {
     <Section
       title="Payments and fees"
       subtitle="Where clients pay, what a booking costs, and who the invoice is from"
-      action={saved && <span className={`badge ${saved.is_enabled ? 'badge-active' : 'badge-closed'}`}>{saved.is_enabled ? 'On' : 'Off'}</span>}
+      action={saved && <span className={`badge ${saved.can_pay ? 'badge-active' : saved.is_enabled ? 'badge-pending' : 'badge-closed'}`}>{saved.can_pay ? 'On' : saved.is_enabled ? 'Details needed' : 'Off'}</span>}
       delay={140}
     >
       {!saved ? (error ? <div role="alert" className="ui-muted">Could not load the payment details: {error}</div> : <Skeleton lines={3} />) : (
         <form onSubmit={save}>
+          {saved.is_enabled && !saved.can_pay && <div className="notice" role="status" style={{ background: 'var(--warn-bg)', color: '#7A5A1A', marginBottom: 14 }}>UPI payments are on, but clients can't book yet. Add the account name and a UPI ID, mobile number or QR code.</div>}
           <div className="ui-field-grid">
             <div className="form-group">
               <label htmlFor="ps-name">Account name <span className="ui-muted">(as shown in UPI apps)</span></label>

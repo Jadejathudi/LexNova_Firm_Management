@@ -1,6 +1,41 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
+import { inr } from '../../utils/fees';
 import { withIcon } from '../../components/Icon';
+import SessionActions from '../../components/SessionActions';
+
+// Turns a request down. Its booked session is cancelled with it, and a payment becomes a refund to send.
+function Decline({ request, onDone }) {
+  const [reason, setReason] = useState(null); // null until the button is pressed
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api.updateConsultationRequestStatus(request.request_id, 'declined', reason);
+      onDone('Request declined. The client has been told. If they had paid, the refund is waiting in Finance.');
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+  if (reason === null) return <button className="btn btn-sm btn-line" onClick={() => setReason('')}>Decline</button>;
+  return (
+    <form onSubmit={submit} className="session-actions">
+      <div className="form-group">
+        <label htmlFor={`decline-${request.request_id}`}>Reason (the client will see this)</label>
+        <input id={`decline-${request.request_id}`} value={reason} onChange={e => setReason(e.target.value)} maxLength={300} required />
+      </div>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button type="submit" className="btn btn-sm btn-danger" disabled={busy}>Decline request</button>
+        <button type="button" className="btn btn-sm btn-line" disabled={busy} onClick={() => setReason(null)}>Back</button>
+      </div>
+      {error && <div role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginTop: 8 }}>{error}</div>}
+    </form>
+  );
+}
 
 export default function CRMConsultations() {
   const [consultations, setConsultations] = useState([]);
@@ -11,7 +46,6 @@ export default function CRMConsultations() {
   const [actionMessage, setActionMessage] = useState('');
 
   const loadData = () => {
-    setLoading(true);
     Promise.all([
       api.getConsultations().catch(() => []),
       api.getConsultationRequests().catch(() => []),
@@ -27,6 +61,11 @@ export default function CRMConsultations() {
     loadData();
   }, []);
 
+  const changed = (message) => {
+    setActionMessage(message);
+    loadData();
+  };
+
   const scheduleRequest = async (requestId) => {
     setActionMessage('');
     try {
@@ -35,7 +74,7 @@ export default function CRMConsultations() {
       loadData();
     } catch (error) {
       console.error('Error scheduling request:', error);
-      setActionMessage('Unable to schedule the session automatically. Please try again.');
+      setActionMessage(error.message);
     }
   };
 
@@ -45,7 +84,7 @@ export default function CRMConsultations() {
     <div>
       <h2 style={{ color: '#1C2A40', marginBottom: 20 }}>Consultation Bookings</h2>
 
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
         <button
           className={`btn ${tab === 'guest' ? 'btn-navy' : 'btn-outline'}`}
           onClick={() => setTab('guest')}
@@ -70,7 +109,7 @@ export default function CRMConsultations() {
       </div>
 
       {actionMessage && (
-        <div style={{ marginBottom: '18px', padding: '14px 18px', borderRadius: '12px', background: '#E0F2FE', color: '#0369A1' }}>
+        <div role="status" style={{ marginBottom: '18px', padding: '14px 18px', borderRadius: '12px', background: '#E0F2FE', color: '#0369A1' }}>
           {actionMessage}
         </div>
       )}
@@ -146,8 +185,11 @@ export default function CRMConsultations() {
                   <td>{r.preferred_time || '—'}</td>
                   <td><span className={`badge ${r.status === 'pending' ? 'badge-pending' : r.status === 'accepted' ? 'badge-active' : r.status === 'completed' ? 'badge-sent' : 'badge-draft'}`}>{r.status}</span></td>
                   <td>
-                    {r.status === 'pending' ? (
-                      <button className="btn btn-outline" onClick={() => scheduleRequest(r.request_id)} style={{ padding: '8px 12px' }}>Schedule Now</button>
+                    {r.status === 'pending' || ['scheduled', 'active'].includes(r.session_status) ? (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {r.status === 'pending' && <button className="btn btn-sm btn-primary" onClick={() => scheduleRequest(r.request_id)}>Schedule now</button>}
+                        <Decline request={r} onDone={changed} />
+                      </div>
                     ) : (
                       <span style={{ color: '#64748B', fontSize: '12px' }}>No action</span>
                     )}
@@ -174,8 +216,9 @@ export default function CRMConsultations() {
                 <th>Time</th>
                 <th>Duration</th>
                 <th>Meeting Link</th>
-                <th>Instant</th>
+                <th>Paid</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -187,9 +230,13 @@ export default function CRMConsultations() {
                   <td>{session.scheduled_date}</td>
                   <td>{session.scheduled_time}</td>
                   <td>{session.duration_minutes} min</td>
-                  <td>{session.meeting_link ? <a href={`/call/${session.session_id}`} target="_blank" rel="noreferrer">Join</a> : '—'}</td>
-                  <td>{session.instant_service ? <span className="badge badge-active">Instant</span> : 'Scheduled'}</td>
-                  <td><span className={`badge ${session.status === 'scheduled' ? 'badge-pending' : session.status === 'active' ? 'badge-active' : session.status === 'completed' ? 'badge-sent' : 'badge-closed'}`}>{session.status}</span></td>
+                  <td>{session.meeting_link && ['scheduled', 'active'].includes(session.status) ? <a href={`/call/${session.session_id}`} target="_blank" rel="noreferrer">Join</a> : '—'}</td>
+                  <td>
+                    {session.paid_amount ? inr(session.paid_amount) : '—'}
+                    {session.refund_status && <div className="ui-muted">{session.refund_status === 'due' ? `Refund ${inr(session.refund_amount)} to send` : `Refunded ${inr(session.refund_amount)}`}</div>}
+                  </td>
+                  <td><span className={`badge ${session.status === 'scheduled' ? 'badge-pending' : session.status === 'active' ? 'badge-active' : session.status === 'completed' ? 'badge-sent' : 'badge-closed'}`}>{session.status}</span>{session.cancel_reason && <div className="ui-muted" style={{ marginTop: 4 }}>{session.cancel_reason}</div>}</td>
+                  <td>{['scheduled', 'active'].includes(session.status) ? <SessionActions key={`${session.scheduled_date}${session.scheduled_time}`} session={session} onDone={changed} setsRefund /> : <span className="ui-muted">No action</span>}</td>
                 </tr>
               ))}
             </tbody>

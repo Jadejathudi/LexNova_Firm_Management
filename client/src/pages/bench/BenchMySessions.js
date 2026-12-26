@@ -151,7 +151,7 @@ export default function BenchMySessions() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginBottom: 14 }}>
                     {[
                       ['Booking Ref', s.booking_ref],
-                      ['Service', `${withIcon(service.icon)} ${service.name}`],
+                      ['Service', withIcon(`${service.icon} ${service.name}`)],
                       ['Format', s.session_format === 'video' ? '📹 Video' : '📞 Phone'],
                       ['Preferred Date', fmt(s.preferred_date)],
                       ['Preferred Time', s.preferred_slot],

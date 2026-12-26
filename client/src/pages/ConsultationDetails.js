@@ -138,6 +138,12 @@ export default function ConsultationDetails() {
                 <span style={{ color: GRAY }}><Icon e="⏱" /> Duration:</span>
                 <span style={{ fontWeight: '600' }}>{session.duration_minutes} minutes</span>
               </div>
+              {session.cancel_reason && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                  <span style={{ color: GRAY }}>Reason:</span>
+                  <span style={{ fontWeight: '600' }}>{session.cancel_reason}</span>
+                </div>
+              )}
               {session.notes && (
                 <div style={{ marginTop: '12px' }}>
                   <span style={{ color: GRAY, display: 'block', marginBottom: '8px' }}><Icon e="📝" /> Notes:</span>
@@ -148,7 +154,7 @@ export default function ConsultationDetails() {
           </div>
 
           {/* Video Meeting Link */}
-          {session.meeting_link && (
+          {session.meeting_link && ['scheduled', 'active'].includes(session.status) && (
             <div style={{ marginBottom: '28px', paddingBottom: '24px', borderBottom: '1px solid #e2e8f0' }}>
               <h3 style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 12px 0', color: NAVY }}><Icon e="📹" /> Meeting Link</h3>
               <div style={{ 
@@ -198,7 +204,7 @@ export default function ConsultationDetails() {
           )}
 
           {/* Instant Service Badge */}
-          {session.instant_service && (
+          {Boolean(session.instant_service) && (
             <div style={{ 
               background: '#fef3c7', 
               border: '1px solid #fcd34d',

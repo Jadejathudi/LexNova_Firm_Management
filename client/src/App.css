@@ -762,6 +762,9 @@ button:not(:disabled):active { transform: scale(.97); }
   }
   .crm-sidebar a     { white-space: nowrap; padding: 10px 16px; margin-bottom: 0; }
   .crm-content       { padding: 20px 16px; }
+  .navbar-links      { display: none; }
+  .navbar-hamburger  { display: flex; align-items: center; justify-content: center; }
+  .navbar-mobile-drawer { z-index: 210; }
   .radio-group       { grid-template-columns: 1fr; }
   .data-table        { font-size: 12px; }
   .data-table th,
@@ -924,6 +927,10 @@ button:not(:disabled):active { transform: scale(.97); }
 }
 .mesh > * { position: relative; z-index: 1; }
 
+.session-actions { min-width: 210px; }
+.session-actions .form-group { margin-bottom: 10px; }
+.session-actions .ui-field-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 10px; }
+
 /* ── Home page ── */
 .home-wrap { max-width: 1100px; margin: 0 auto; }
 .home-hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: 64px; align-items: center; }
@@ -972,3 +979,44 @@ button:not(:disabled):active { transform: scale(.97); }
   .home-steps { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) { .home-row { grid-template-columns: 44px 1fr; } .home-row > button { grid-column: 2; justify-self: start; } }
+
+
+/* ── Phones ─────────────────────────────────────────────
+   Many pages set their columns and side padding in the style attribute, so these rules match on it.
+   Add the class keep-cols to a grid that should keep its columns on a phone. */
+.bench-nav-links { display: flex; align-items: center; gap: 24px; }
+@media (max-width: 900px) {
+  .bench-nav { flex-wrap: wrap; height: auto !important; padding: 10px 16px !important; gap: 10px !important; }
+  /* Three columns inside a page, not in a form */
+  [style*="grid-template-columns: repeat(3,"]:not(.keep-cols) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)) !important; }
+  .bench-nav-line, .bench-nav-browse { display: none; }
+  .bench-nav-links { order: 1; flex-basis: 100%; gap: 20px; overflow-x: auto; white-space: nowrap; padding: 4px 0; }
+}
+@media (max-width: 720px) {
+  .data-table { display: block; overflow-x: auto; }
+  .data-table td > .badge { white-space: nowrap; }
+  .data-table td:first-child { min-width: 110px; }
+
+  [style*="grid-template-columns: 1fr 1fr"]:not(.keep-cols),
+  [style*="grid-template-columns: 1fr 2fr"],
+  [style*="grid-template-columns: 2fr 1fr"],
+  [style*="grid-template-columns: repeat(2,"],
+  [style*="grid-template-columns: repeat(3,"]:not(.keep-cols),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(3"] { grid-template-columns: minmax(0, 1fr) !important; }
+  [style*="grid-template-columns: repeat(4,"]:not(.keep-cols),
+  [style*="grid-template-columns: repeat(5,"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .bench-service { grid-template-columns: auto minmax(0, 1fr) !important; padding: 20px !important; gap: 16px !important; }
+  .bench-service > button { grid-column: 1 / -1; }
+  .profile-bar { gap: 12px !important; }
+  .profile-bar > * { white-space: nowrap; }
+  .profile-bar > .btn { display: none; }
+  [style*="position: sticky"][style*="top: 76px"],
+  [style*="position: sticky"][style*="top: 80px"] { position: static !important; }
+
+  [style*="padding"][style*="px 80px"]:not(button),
+  [style*="padding"][style*="px 48px"]:not(button),
+  [style*="padding"][style*="px 40px"]:not(button) { padding-left: 16px !important; padding-right: 16px !important; }
+
+  /* Phones zoom in on a field whose text is smaller than this */
+  input, select, textarea { font-size: 16px !important; }
+}

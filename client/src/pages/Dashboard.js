@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { inr } from '../utils/fees';
 import { StatTile, QuickAction, Skeleton, Section, greeting as greet } from '../components/ui';
 import Icon, { withIcon } from '../components/Icon';
 
@@ -120,6 +121,7 @@ export default function Dashboard() {
               completed: { bg: '#E0E7FF', color: '#3730A3' },
               cancelled: { bg: '#FEE2E2', color: '#B91C1C' },
             };
+            const open = ['scheduled', 'active'].includes(session.status);
             const sc = statusColors[session.status] || { bg: '#F1F5F9', color: '#334155' };
             return (
               <div className="sheet" key={session.session_id} style={{ background: '#FFFFFF', borderLeft: '4px solid #3D6FB0', padding: '18px 20px', marginBottom: '14px' }}>
@@ -140,13 +142,23 @@ export default function Dashboard() {
                 </div>
 
                 {/* Date & Time */}
-                <div style={{ background: '#F8FAFC', borderRadius: '9px', padding: '12px 14px', marginBottom: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
+                <div className="keep-cols" style={{ background: '#F8FAFC', borderRadius: '9px', padding: '12px 14px', marginBottom: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
                   <div><span style={{ color: '#94A3B8', fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>DATE</span><span style={{ fontWeight: 600, color: '#1C2A40' }}>{formatDate(session.scheduled_date)}</span></div>
                   <div><span style={{ color: '#94A3B8', fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>TIME</span><span style={{ fontWeight: 600, color: '#1C2A40' }}>{formatTime12h(session.scheduled_time)} · {session.duration_minutes} min</span></div>
                 </div>
 
                 {/* Mode-specific join/contact block */}
-                {session.session_mode === 'video' && (
+                {session.status === 'cancelled' && (session.cancel_reason || session.refund_status) && (
+                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '9px', padding: '12px 16px', fontSize: '13px', color: '#334155' }}>
+                    {session.cancel_reason && <div>Reason: {session.cancel_reason}</div>}
+                    {session.refund_status && (
+                      <div style={{ fontWeight: 600, marginTop: session.cancel_reason ? 4 : 0 }}>
+                        {session.refund_status === 'due' ? `Your refund of ${inr(session.refund_amount)} is being sent. We will email you when it is done.` : `Refund of ${inr(session.refund_amount)} sent. Reference: ${session.refund_reference}`}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {open && session.session_mode === 'video' && (
                   session.meeting_link ? (
                     <div style={{ borderRadius: '9px', overflow: 'hidden', border: '1px solid #BFDBFE' }}>
                       <div style={{ padding: '12px 16px', background: '#EFF6FF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
@@ -176,7 +188,7 @@ export default function Dashboard() {
                   )
                 )}
 
-                {session.session_mode === 'phone' && (
+                {open && session.session_mode === 'phone' && (
                   <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '9px', padding: '12px 16px' }}>
                     <div style={{ fontSize: '12px', fontWeight: 700, color: '#166534', marginBottom: '6px' }}><Icon e="📞" /> Phone Consultation</div>
                     <div style={{ fontSize: '13px', color: '#15803D' }}>The advocate will call you at your registered phone number at the scheduled time.</div>
@@ -188,7 +200,7 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {session.session_mode === 'office' && (
+                {open && session.session_mode === 'office' && (
                   <div style={{ background: '#FFF8E8', border: '1px solid #FDE68A', borderRadius: '9px', padding: '12px 16px' }}>
                     <div style={{ fontSize: '12px', fontWeight: 700, color: '#92400E', marginBottom: '6px' }}><Icon e="🏢" /> In-Person Appointment</div>
                     <div style={{ fontSize: '13px', color: '#92400E' }}>

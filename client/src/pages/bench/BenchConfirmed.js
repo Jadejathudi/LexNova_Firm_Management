@@ -75,7 +75,7 @@ export default function BenchConfirmed() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[
-              ['Service', `${withIcon(service.icon)} ${service.name}`],
+              ['Service', withIcon(`${service.icon} ${service.name}`)],
               ['Duration', service.dur],
               ['Preferred Date', fmt(booking.preferred_date)],
               ['Preferred Time', booking.preferred_slot],

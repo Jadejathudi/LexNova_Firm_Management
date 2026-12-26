@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../utils/api';
+import { api, photoUrl } from '../utils/api';
 import PublicNavbar from '../components/PublicNavbar';
 import Icon from '../components/Icon';
 
@@ -47,7 +47,7 @@ function AdvocateCard({ advocate, onViewProfile, onBook }) {
     <div className="sheet" style={{ background: WHITE, padding: '22px', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', gap: '13px', alignItems: 'flex-start', marginBottom: '14px' }}>
         {advocate.profile_photo
-          ? <img src={advocate.profile_photo} alt={name} style={{ width: '50px', height: '50px', borderRadius: '25px', objectFit: 'cover', flexShrink: 0, border: '2px solid #E2E8F0' }} />
+          ? <img src={photoUrl(advocate.profile_photo)} alt={name} loading="lazy" style={{ width: '50px', height: '50px', borderRadius: '25px', objectFit: 'cover', flexShrink: 0, border: '2px solid #E2E8F0' }} />
           : <div style={{ width: '50px', height: '50px', borderRadius: '25px', background: GRAD, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#fff', fontSize: '16px', fontWeight: 800 }}>{initials}</div>
         }
         <div style={{ flex: 1, minWidth: 0 }}>

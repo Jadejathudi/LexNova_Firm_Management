@@ -39,7 +39,7 @@ export default function PublicNavbar() {
 
   return (
     <>
-      <nav style={{
+      <nav className="pub-nav" style={{
         background: 'rgba(18,28,44,.88)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
@@ -87,7 +87,7 @@ export default function PublicNavbar() {
             <Icon e="🚨" /> Urgent Help
           </button>
           {user ? (
-            <button onClick={() => navigate(dashPath)} style={{
+            <button className="pub-cta" onClick={() => navigate(dashPath)} style={{
               background: 'linear-gradient(135deg, #3D6FB0, #2E8E86)',
               color: '#fff', border: 'none', borderRadius: '9px',
               padding: '8px 16px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
@@ -96,7 +96,7 @@ export default function PublicNavbar() {
               Dashboard →
             </button>
           ) : (
-            <button onClick={() => navigate('/register')} style={{
+            <button className="pub-cta" onClick={() => navigate('/register')} style={{
               background: 'linear-gradient(135deg, #3D6FB0, #2E8E86)',
               color: '#fff', border: 'none', borderRadius: '9px',
               padding: '8px 16px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
@@ -137,15 +137,15 @@ export default function PublicNavbar() {
               {withIcon(label)}
             </button>
           ))}
-          {user && (
-            <button onClick={() => { navigate(dashPath); setMenuOpen(false); }} style={{
+          {(user ? [[dashPath, 'My Dashboard →']] : [['/register', 'Get Started →'], ['/login', 'Sign in →']]).map(([path, label]) => (
+            <button key={path} onClick={() => { navigate(path); setMenuOpen(false); }} style={{
               background: 'none', border: 'none', color: '#7FBDE8',
               textAlign: 'left', padding: '13px 28px', fontSize: '15px', fontWeight: 600,
               cursor: 'pointer', fontFamily: 'inherit',
             }}>
-              My Dashboard →
+              {label}
             </button>
-          )}
+          ))}
         </div>
       )}
 
@@ -164,9 +164,17 @@ export default function PublicNavbar() {
 
       {/* Responsive style for mobile */}
       <style>{`
-        @media (max-width: 640px) {
+        @media (max-width: 1000px) {
           .public-nav-links { display: none !important; }
           .pub-hamburger { display: flex !important; }
+          .pub-nav { justify-content: space-between; }
+        }
+        @media (max-width: 640px) {
+          .pub-nav { padding: 0 12px !important; }
+          .pub-nav > button { margin-right: 0 !important; }
+          .pub-cta { display: none !important; }
+          .pub-nav > div { gap: 4px !important; }
+          .pub-nav > div > button { white-space: nowrap; padding-left: 10px !important; padding-right: 10px !important; }
         }
       `}</style>
     </>

@@ -7,6 +7,8 @@ import JudgeAdminForm from '../../components/bench/JudgeAdminForm';
 import Icon, { withIcon } from '../../components/Icon';
 import bringIntoView from '../../utils/bringIntoView';
 
+const TIME_SLOTS = ['9:00 AM', '10:00 AM', '11:00 AM', '2:00 PM', '3:00 PM', '4:00 PM']; // the times the server accepts
+
 const TIERS = {
   hc:       { badge: 'High Court',    color: '#C4982A' },
   district: { badge: 'District Court', color: '#8B9CB5' },
@@ -269,7 +271,10 @@ export default function CRMBench() {
                           </div>
                           <div>
                             <label style={labelSt}>Confirmed Time Slot</label>
-                            <input value={editForm.confirmed_slot} onChange={e => setEditForm(p => ({ ...p, confirmed_slot: e.target.value }))} placeholder="e.g. 11:00 AM" style={inputSt} />
+                            <select value={editForm.confirmed_slot} onChange={e => setEditForm(p => ({ ...p, confirmed_slot: e.target.value }))} style={inputSt}>
+                              <option value="">As requested ({b.preferred_slot})</option>
+                              {[...new Set([...TIME_SLOTS, b.confirmed_slot].filter(Boolean))].map(slot => <option key={slot}>{slot}</option>)}
+                            </select>
                           </div>
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>

@@ -363,7 +363,7 @@ export default function MatterDetail() {
             {canManageTeam && (
               <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                 <select value={selectedAdvocateToAdd} onChange={e => setSelectedAdvocateToAdd(e.target.value)}
-                  style={{ flex: 1, padding: '8px 10px', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 13 }}>
+                  style={{ flex: 1, minWidth: 0, padding: '8px 10px', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 13 }}>
                   <option value="">Select an advocate to add…</option>
                   {availableAdvocates.filter(av => !matter.advocates?.some(a => a.user_id === av.user_id)).map(av => (
                     <option key={av.user_id} value={av.user_id}>{av.full_name} ({av.role?.replace('_', ' ')})</option>

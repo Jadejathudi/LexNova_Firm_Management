@@ -27,7 +27,7 @@ export default function BenchServices() {
       <div style={{ background: C.ink, padding: '56px 80px', minHeight: '80vh' }}>
         <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
           {SERVICES.map((s, i) => (
-            <div key={s.id} style={{
+            <div key={s.id} className="bench-service" style={{
               border: `1px solid ${i === 0 ? C.gold : C.border}`,
               borderRadius: 4, padding: 32,
               display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 24, alignItems: 'center',

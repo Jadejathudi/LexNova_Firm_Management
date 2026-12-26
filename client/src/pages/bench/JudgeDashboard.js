@@ -126,11 +126,13 @@ export default function JudgeDashboard() {
   const handleSaveNotes = async (bookingId) => {
     setSavingNotes(p => ({ ...p, [bookingId]: true }));
     try {
-      await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}`, {
+      const res = await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ judge_notes: judgeNotesMap[bookingId] || null, status: statusMap[bookingId] }),
       });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not save. Please try again.');
+      setError('');
       setSessions(prev => prev.map(s =>
         s.booking_id === bookingId
           ? { ...s, judge_notes: judgeNotesMap[bookingId] ?? s.judge_notes, status: statusMap[bookingId] ?? s.status }
@@ -141,8 +143,8 @@ export default function JudgeDashboard() {
         setNotesSaved(p => ({ ...p, [bookingId]: false }));
         setExpandedCard(null);
       }, 1200);
-    } catch {
-      // keep panel open on error
+    } catch (err) {
+      setError(err.message); // the panel stays open
     } finally {
       setSavingNotes(p => ({ ...p, [bookingId]: false }));
     }
@@ -151,7 +153,7 @@ export default function JudgeDashboard() {
   const handleSaveCase = async (bookingId) => {
     setSavingCase(p => ({ ...p, [bookingId]: true }));
     try {
-      await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
+      const res = await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -159,6 +161,8 @@ export default function JudgeDashboard() {
           linked_matter_ref: matterRefMap[bookingId] || null,
         }),
       });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not save. Please try again.');
+      setError('');
       // Refresh case details to get linked matter info
       setCaseDetailsMap(p => ({ ...p, [bookingId]: undefined }));
       await fetchCaseDetails(bookingId);
@@ -167,8 +171,8 @@ export default function JudgeDashboard() {
         setCaseSaved(p => ({ ...p, [bookingId]: false }));
         setExpandedCard(null);
       }, 1200);
-    } catch {
-      // keep panel open on error
+    } catch (err) {
+      setError(err.message); // the panel stays open
     } finally {
       setSavingCase(p => ({ ...p, [bookingId]: false }));
     }
@@ -494,7 +498,7 @@ export default function JudgeDashboard() {
                           </div>
 
                           <div style={{ marginBottom: 14 }}>
-                            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Link to ClearCase Matter (optional)</label>
+                            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>This client's case number (optional)</label>
                             <input
                               type="text"
                               value={matterRefMap[s.booking_id] || ''}

@@ -390,7 +390,7 @@ export default function BookConsultation() {
                     style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '14px', resize: 'vertical', boxSizing: 'border-box' }}
                   />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
+                <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
                   {[{ v: 'normal', label: 'Standard', bg: '#EFF6FF', border: '#93C5FD' }, { v: 'high', label: 'Urgent ', bg: '#FEF3C7', border: '#FACC15' }].map(opt => (
                     <label key={opt.v} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 14px', background: form.urgency === opt.v ? opt.bg : WHITE, borderRadius: '10px', border: `1.5px solid ${form.urgency === opt.v ? opt.border : '#CBD5E1'}`, cursor: 'pointer', fontSize: '14px' }}>
                       <input type="radio" checked={form.urgency === opt.v} onChange={() => update('urgency', opt.v)} style={{ accentColor: NAVY }} />
@@ -403,7 +403,7 @@ export default function BookConsultation() {
               {/* ── Consultation Mode ── */}
               <div>
                 <div style={{ fontWeight: 700, color: NAVY, marginBottom: '12px', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Consultation Mode</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
                   {MODES.map(mode => (
                     <button
                       key={mode.value}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { withIcon } from './Icon';
 
 const reduceMotion = typeof window !== 'undefined' && window.matchMedia
   ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -36,7 +37,7 @@ export function StatTile({ label, value, format, icon, tone = 'blue', hint, dela
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter') onClick(); } : undefined}
     >
-      {icon && <div className="ui-stat-icon">{icon}</div>}
+      {icon && <div className="ui-stat-icon">{withIcon(icon)}</div>}
       <div className="ui-stat-value">{value === null || value === undefined ? '—' : text}</div>
       <div className="ui-stat-label">{label}</div>
       {hint && <div className="ui-stat-hint">{hint}</div>}
@@ -84,7 +85,7 @@ export function Section({ title, subtitle, action, children, delay = 0 }) {
 export function QuickAction({ icon, label, sub, onClick, delay = 0 }) {
   return (
     <button type="button" className="ui-quick rise" style={{ animationDelay: `${delay}ms` }} onClick={onClick}>
-      <span className="ui-quick-icon">{icon}</span>
+      <span className="ui-quick-icon">{withIcon(icon)}</span>
       <span className="ui-quick-text"><strong>{label}</strong>{sub && <small>{sub}</small>}</span>
       <span className="ui-quick-arrow">→</span>
     </button>

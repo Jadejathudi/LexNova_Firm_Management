@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUnread } from '../context/UnreadContext';
 import NavIcons, { UnreadBadge } from './NavIcons';
 import Logo from './Logo';
+import Icon, { withIcon } from './Icon';
 
 export default function Navbar() {
   const { user, logout, isInternal } = useAuth();
@@ -71,7 +72,7 @@ export default function Navbar() {
         <div className="navbar-links">
           {links.map(({ to, label, exact }) => (
             <Link key={to} to={to} className={isLinkActive(to, exact) ? 'active' : ''}>
-              {label}
+              {withIcon(label)}
             </Link>
           ))}
         </div>
@@ -97,12 +98,12 @@ export default function Navbar() {
       <div className={`navbar-mobile-drawer${menuOpen ? ' open' : ''}`}>
         {links.map(({ to, label, exact }) => (
           <Link key={to} to={to} className={isLinkActive(to, exact) ? 'active' : ''}>
-            {label}
+            {withIcon(label)}
           </Link>
         ))}
-        {CHAT_ROLES.includes(user.role) && <Link to="/chat" className={isLinkActive('/chat') ? 'active' : ''}>💬 Chat<UnreadBadge count={messages} /></Link>}
-        <Link to="/notifications" className={isLinkActive('/notifications') ? 'active' : ''}>🔔 Notifications<UnreadBadge count={count} /></Link>
-        <Link to="/profile" style={{ color: 'rgba(255,255,255,.6)' }}>👤 Profile</Link>
+        {CHAT_ROLES.includes(user.role) && <Link to="/chat" className={isLinkActive('/chat') ? 'active' : ''}><Icon e="💬" /> Chat<UnreadBadge count={messages} /></Link>}
+        <Link to="/notifications" className={isLinkActive('/notifications') ? 'active' : ''}><Icon e="🔔" /> Notifications<UnreadBadge count={count} /></Link>
+        <Link to="/profile" style={{ color: 'rgba(255,255,255,.6)' }}><Icon e="👤" /> Profile</Link>
         <a
           href="#logout"
           onClick={e => { e.preventDefault(); logout(); }}
@@ -115,7 +116,7 @@ export default function Navbar() {
       {/* Compliance banner */}
       <div className="navbar-compliance">
         <p>
-          ⚖ ClearCase is a legal technology platform, not a law firm. Advocates are independently enrolled with Bar Councils.{' '}
+          <Icon e="⚖" /> ClearCase is a legal technology platform, not a law firm. Advocates are independently enrolled with Bar Councils.{' '}
           <button onClick={() => navigate('/compliance')}>View full compliance notice</button>
         </p>
       </div>

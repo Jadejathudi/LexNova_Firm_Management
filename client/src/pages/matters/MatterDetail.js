@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
 import { useChat, formatMessageTime } from '../../utils/useChat';
+import Icon, { withIcon } from '../../components/Icon';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F4F6FB';
 
@@ -211,7 +212,7 @@ export default function MatterDetail() {
       </button>
 
       {/* Header */}
-      <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #E2E8F0', padding: '20px 24px', marginBottom: 20 }}>
+      <div className="sheet" style={{ background: '#fff', padding: '20px 24px', marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -280,19 +281,19 @@ export default function MatterDetail() {
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: '#fff', borderRadius: 10, padding: 4, border: '1px solid #E2E8F0' }}>
+      <div className="sheet" style={{ display: 'flex', gap: 4, marginBottom: 20, background: '#fff', padding: 4 }}>
         {TABS.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             style={{ flex: 1, padding: '8px 4px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: tab === t.key ? 700 : 500,
               background: tab === t.key ? NAVY : 'transparent', color: tab === t.key ? '#fff' : '#64748B' }}>
-            {t.label}
+            {withIcon(t.label)}
           </button>
         ))}
       </div>
 
       {/* ── Details Tab ── */}
       {tab === 'details' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', padding: 24, minHeight: 340 }}>
+        <div className="sheet" style={{ background: '#fff', padding: 24, minHeight: 340 }}>
           {matter.brief && (
             <div style={{ marginBottom: 20 }}>
               <div style={{ fontSize: 12, color: '#64748B', fontWeight: 600, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Brief</div>
@@ -374,7 +375,7 @@ export default function MatterDetail() {
 
       {/* ── Documents Tab ── */}
       {tab === 'documents' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', padding: 24, minHeight: 340 }}>
+        <div className="sheet" style={{ background: '#fff', padding: 24, minHeight: 340 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <h3 style={{ margin: 0, color: NAVY, fontSize: 16 }}>Documents</h3>
             <label style={{ padding: '8px 16px', borderRadius: 8, background: GOLD, color: NAVY,
@@ -390,7 +391,7 @@ export default function MatterDetail() {
               {documents.map(d => (
                 <div key={d.doc_id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',
                   background: BG, borderRadius: 8, border: '1px solid #E2E8F0' }}>
-                  <span style={{ fontSize: 22 }}>📄</span>
+                  <span style={{ fontSize: 22 }}><Icon e="📄" /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <a href={d.blob_url} target="_blank" rel="noreferrer"
                       style={{ color: NAVY, fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{d.filename}</a>
@@ -415,7 +416,7 @@ export default function MatterDetail() {
 
       {/* ── Notes Tab ── */}
       {tab === 'notes' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', padding: 24, minHeight: 340 }}>
+        <div className="sheet" style={{ background: '#fff', padding: 24, minHeight: 340 }}>
           <h3 style={{ margin: '0 0 16px', color: NAVY, fontSize: 16 }}>Notes</h3>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
@@ -442,7 +443,7 @@ export default function MatterDetail() {
                     )}
                     <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 5 }}>
                       {n.author_name} · {new Date(n.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                      {n.is_private ? ' · 🔒 Private' : ''}
+                      {n.is_private && <> · <Icon e="🔒" /> Private</>}
                     </div>
                   </div>
                   {n.author_id === user?.user_id && editingNoteId !== n.note_id && (
@@ -480,7 +481,7 @@ export default function MatterDetail() {
 
       {/* ── Chat Tab ── */}
       {tab === 'chat' && (
-        <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', height: 500 }}>
+        <div className="sheet" style={{ background: '#fff', display: 'flex', flexDirection: 'column', height: 500 }}>
           <div ref={chatListRef} style={{ flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
             {messages.length === 0 ? (
               <div style={{ textAlign: 'center', color: '#94A3B8', margin: 'auto' }}>{chatLoading ? 'Loading messages…' : chatError ? '' : 'No messages yet. Start the conversation.'}</div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
+import { withIcon } from '../../components/Icon';
 
 export default function CRMConsultations() {
   const [consultations, setConsultations] = useState([]);
@@ -100,7 +101,7 @@ export default function CRMConsultations() {
                   <td>{c.guest_phone}</td>
                   <td><span className="badge badge-active">{c.matter_type}</span></td>
                   <td><span className={`badge ${c.urgency === 'urgent' || c.urgency === 'high' ? 'badge-urgent' : 'badge-draft'}`}>{c.urgency}</span></td>
-                  <td>{c.consultation_mode === 'video' ? '📹' : c.consultation_mode === 'phone' ? '📞' : '🏢'} {c.consultation_mode}</td>
+                  <td>{withIcon(c.consultation_mode === 'video' ? '📹' : c.consultation_mode === 'phone' ? '📞' : '🏢')} {c.consultation_mode}</td>
                   <td>{c.preferred_date || '—'}</td>
                   <td>{c.preferred_time || '—'}</td>
                   <td><span className={`badge ${c.status === 'booked' ? 'badge-sent' : c.status === 'confirmed' ? 'badge-active' : 'badge-draft'}`}>{c.status}</span></td>
@@ -140,7 +141,7 @@ export default function CRMConsultations() {
                   <td>{r.advocate_name || '—'}</td>
                   <td><span className="badge badge-active">{r.matter_type}</span></td>
                   <td><span className={`badge ${r.urgency === 'urgent' || r.urgency === 'high' ? 'badge-urgent' : 'badge-draft'}`}>{r.urgency}</span></td>
-                  <td>{r.preferred_mode === 'video' ? '📹' : r.preferred_mode === 'phone' ? '📞' : '🏢'} {r.preferred_mode}</td>
+                  <td>{withIcon(r.preferred_mode === 'video' ? '📹' : r.preferred_mode === 'phone' ? '📞' : '🏢')} {r.preferred_mode}</td>
                   <td>{r.preferred_date || '—'}</td>
                   <td>{r.preferred_time || '—'}</td>
                   <td><span className={`badge ${r.status === 'pending' ? 'badge-pending' : r.status === 'accepted' ? 'badge-active' : r.status === 'completed' ? 'badge-sent' : 'badge-draft'}`}>{r.status}</span></td>
@@ -182,7 +183,7 @@ export default function CRMConsultations() {
                 <tr key={session.session_id}>
                   <td><strong>{session.client_name}</strong></td>
                   <td>{session.advocate_name || '—'}</td>
-                  <td>{session.session_mode === 'video' ? '📹' : session.session_mode === 'phone' ? '📞' : '🏢'} {session.session_mode}</td>
+                  <td>{withIcon(session.session_mode === 'video' ? '📹' : session.session_mode === 'phone' ? '📞' : '🏢')} {session.session_mode}</td>
                   <td>{session.scheduled_date}</td>
                   <td>{session.scheduled_time}</td>
                   <td>{session.duration_minutes} min</td>

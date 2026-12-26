@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { homeFor } from '../utils/roleHome';
 import { api } from '../utils/api';
 import PublicNavbar from '../components/PublicNavbar';
+import Icon from '../components/Icon';
 
 const NAVY = '#1C2A40', BG = '#F5F5F1', GRAY = '#5E6577';
 const CARD = { background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '20px', marginBottom: '20px' };
@@ -36,15 +37,15 @@ export default function CaseMonitoring() {
       {/* Header */}
       <div style={{ background: '#121C2C', padding: '40px 48px 28px' }}>
         <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-          <h1 style={{ color: '#fff', fontFamily: "'Space Grotesk', sans-serif", fontSize: '30px', fontWeight: 700, margin: '0 0 8px' }}>🔔 Case Monitoring</h1>
+          <h1 style={{ color: '#fff', fontFamily: "'Space Grotesk', sans-serif", fontSize: '30px', fontWeight: 700, margin: '0 0 8px' }}><Icon e="🔔" /> Case Monitoring</h1>
           <p style={{ color: 'rgba(255,255,255,.6)', fontSize: '14px' }}>Your upcoming hearings in one place. ClearCase emails you and your assigned advocate a reminder the day before each hearing.</p>
         </div>
       </div>
 
       <div style={{ maxWidth: '700px', margin: '0 auto', padding: '28px 24px' }}>
         {!user ? (
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '48px 24px', textAlign: 'center' }}>
-            <span style={{ fontSize: '48px', display: 'block', marginBottom: '16px' }}>🔒</span>
+          <div className="sheet" style={{ background: '#fff', padding: '48px 24px', textAlign: 'center' }}>
+            <span style={{ fontSize: '48px', display: 'block', marginBottom: '16px' }}><Icon e="🔒" /></span>
             <h3 style={{ fontSize: '20px', fontWeight: 700, color: NAVY, marginBottom: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>Sign in to see your hearings</h3>
             <p style={{ color: GRAY, fontSize: '14px', lineHeight: 1.7, maxWidth: '360px', margin: '0 auto 24px' }}>This page lists the hearings on your own cases.</p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
@@ -55,7 +56,7 @@ export default function CaseMonitoring() {
         ) : (
           <>
             <div style={CARD}>
-              <h3 style={{ fontSize: '15px', fontWeight: 700, color: NAVY, marginBottom: '14px' }}>📅 Upcoming Hearings</h3>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: NAVY, marginBottom: '14px' }}><Icon e="📅" /> Upcoming Hearings</h3>
               {!isClient && <p style={{ fontSize: '14px', color: GRAY, margin: 0 }}>This page lists hearings for clients. Staff can see hearings on each case.</p>}
               {error && <div className="error-msg">{error}</div>}
               {isClient && !error && !hearings && <p style={{ fontSize: '14px', color: GRAY, margin: 0 }}>Loading…</p>}

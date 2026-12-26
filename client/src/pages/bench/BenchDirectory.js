@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, DISCLAIMER, BenchAvatar, TierBadge, JudgeName, benchFetch } from './benchConstants';
+import Icon from '../../components/Icon';
 
 function DiscStrip() {
   return (
     <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
-      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>⚖ {DISCLAIMER}</p>
+      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}><Icon e="⚖" /> {DISCLAIMER}</p>
     </div>
   );
 }

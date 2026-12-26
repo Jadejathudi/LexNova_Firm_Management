@@ -27,7 +27,7 @@ export default function CompliancePage() {
           <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '34px', color: NAVY, marginBottom: '8px' }}>Compliance & Disclaimer</h1>
           <p style={{ color: GRAY, fontSize: '14px', marginBottom: '28px' }}>As required under the Advocates Act 1961, BCI Rules, and DPDP Act 2023.</p>
           {sections.map(([h, t]) => (
-            <div key={h} style={{ background: '#fff', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '22px', marginBottom: '12px' }}>
+            <div className="sheet" key={h} style={{ background: '#fff', padding: '22px', marginBottom: '12px' }}>
               <h3 style={{ fontSize: '15px', fontWeight: 700, color: NAVY, marginBottom: '8px' }}>{h}</h3>
               <p style={{ fontSize: '13px', color: GRAY, lineHeight: 1.8 }}>{t}</p>
             </div>

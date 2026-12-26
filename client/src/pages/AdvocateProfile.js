@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import Icon from '../components/Icon';
 
 const NAVY = '#1C2A40';
 const GOLD = '#3D6FB0';
@@ -163,7 +164,7 @@ export default function AdvocateProfile() {
 
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 48px', display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '28px', alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB' }}>
+          <div className="sheet" style={{ background: WHITE, padding: '24px' }}>
             <h3 style={{ color: NAVY, fontSize: '16px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>About</h3>
             <p style={{ color: GRAY, fontSize: '14px', lineHeight: '1.8' }}>{a.bio}</p>
             <div style={{ display: 'flex', gap: '22px', marginTop: '18px', paddingTop: '18px', borderTop: '1px solid #F3F4F6' }}>
@@ -180,20 +181,20 @@ export default function AdvocateProfile() {
             </div>
           </div>
 
-          <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB' }}>
+          <div className="sheet" style={{ background: WHITE, padding: '24px' }}>
             <h3 style={{ color: NAVY, fontSize: '16px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>Credentials</h3>
-            <div style={{ fontSize: '13px', color: GRAY, marginBottom: '8px' }}>🏛 Bar No: {a.bar_number || 'N/A'}</div>
+            <div style={{ fontSize: '13px', color: GRAY, marginBottom: '8px' }}><Icon e="🏛" /> Bar No: {a.bar_number || 'N/A'}</div>
             {(a.languages || []).length > 0 && (
-              <div style={{ fontSize: '13px', color: GRAY, marginBottom: '14px' }}>🗣 {a.languages.join(' · ')}</div>
+              <div style={{ fontSize: '13px', color: GRAY, marginBottom: '14px' }}><Icon e="🗣" /> {a.languages.join(' · ')}</div>
             )}
             <div style={{ padding: '12px', background: '#F3F4F6', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '18px' }}>✅</span>
+              <span style={{ fontSize: '18px' }}><Icon e="✅" /></span>
               <span style={{ fontSize: '13px', fontWeight: 600, color: NAVY }}>Clear Case Verified Advocate</span>
             </div>
           </div>
 
           {(a.specializations || a.specs || []).length > 0 && (
-            <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB' }}>
+            <div className="sheet" style={{ background: WHITE, padding: '24px' }}>
               <h3 style={{ color: NAVY, fontSize: '16px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>Practice Areas</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                 {(a.specializations || a.specs || []).map((spec) => <SpecBadge key={spec} spec={spec} />)}
@@ -202,7 +203,7 @@ export default function AdvocateProfile() {
           )}
 
           {(a.reviews || []).length > 0 && (
-            <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB' }}>
+            <div className="sheet" style={{ background: WHITE, padding: '24px' }}>
               <h3 style={{ color: NAVY, fontSize: '16px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>Client Reviews</h3>
               {(a.reviews || []).slice(0, 3).map((review) => (
                 <div key={review.review_id || review.client_name} style={{ marginBottom: '18px' }}>
@@ -236,7 +237,7 @@ export default function AdvocateProfile() {
           </div>
 
           {canSeeEarnings && (
-          <div style={{ background: WHITE, borderRadius: '14px', padding: '24px', border: '1px solid #E5E7EB', marginBottom: '16px' }}>
+          <div className="sheet" style={{ background: WHITE, padding: '24px', marginBottom: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <div>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: NAVY }}>Earnings</div>
@@ -265,7 +266,7 @@ export default function AdvocateProfile() {
           </div>
           )}
 
-          <div style={{ background: WHITE, borderRadius: '14px', padding: '20px', border: '1px solid #E5E7EB', marginTop: '16px' }}>
+          <div className="sheet" style={{ background: WHITE, padding: '20px', marginTop: '16px' }}>
             <div style={{ fontSize: '13px', fontWeight: 700, color: NAVY, marginBottom: '14px' }}>Availability this week</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' }}>
               {[1, 2, 3, 4, 5].map((dayIndex) => {

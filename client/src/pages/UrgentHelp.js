@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import Icon from '../components/Icon';
 
 const SUPPORT_PHONE = '+91 9701833676', SUPPORT_HOURS = 'Mon–Sat, 9 AM–6 PM IST';
 const MUTED = 'rgba(255,255,255,.65)';
@@ -61,7 +62,7 @@ export default function UrgentHelp() {
         <div style={{ maxWidth: '480px', margin: '0 auto' }}>
           {sentTo ? (
             <div role="status" style={{ textAlign: 'center', marginBottom: '26px' }}>
-              <div style={{ fontSize: '46px', marginBottom: '16px' }}>✅</div>
+              <div style={{ fontSize: '46px', marginBottom: '16px' }}><Icon e="✅" /></div>
               <h1 style={{ color: '#fff', fontSize: '24px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '12px' }}>Request received</h1>
               <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Our team will call you on <strong style={{ color: '#fff' }}>{sentTo}</strong> as soon as possible. We are available {SUPPORT_HOURS}; requests sent outside these hours are handled when we reopen.</p>
             </div>
@@ -69,7 +70,7 @@ export default function UrgentHelp() {
             <>
               <div onClick={() => navigate('/')} style={{ color: MUTED, fontSize: '14px', cursor: 'pointer', marginBottom: '26px' }}>← Back</div>
               <div style={{ textAlign: 'center', marginBottom: '26px' }}>
-                <div style={{ display: 'inline-flex', background: 'rgba(220,38,38,.15)', border: '1px solid rgba(220,38,38,.4)', borderRadius: '20px', padding: '6px 18px', marginBottom: '14px', color: '#FCA5A5', fontSize: '13px', fontWeight: 700 }}>🚨 URGENT ASSISTANCE</div>
+                <div style={{ display: 'inline-flex', background: 'rgba(220,38,38,.15)', border: '1px solid rgba(220,38,38,.4)', borderRadius: '20px', padding: '6px 18px', marginBottom: '14px', color: '#FCA5A5', fontSize: '13px', fontWeight: 700 }}><Icon e="🚨" /> URGENT ASSISTANCE</div>
                 <h1 style={{ color: '#fff', fontSize: '26px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '8px' }}>Need urgent legal help?</h1>
                 <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Tell us what happened and our team will call you to put you in touch with an advocate.</p>
               </div>

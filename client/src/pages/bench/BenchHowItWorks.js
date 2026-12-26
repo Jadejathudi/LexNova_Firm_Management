@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, STEPS, DISCLAIMER } from './benchConstants';
+import Icon from '../../components/Icon';
 
 const STEP_DETAILS = [
   [
@@ -43,7 +44,7 @@ export default function BenchHowItWorks() {
     <div style={{ fontFamily: "'Jost',sans-serif", background: C.ink, color: C.parchment, minHeight: '100vh' }}>
       <BenchNav />
       <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
-        <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>⚖ {DISCLAIMER}</p>
+        <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}><Icon e="⚖" /> {DISCLAIMER}</p>
       </div>
 
       {/* Hero */}

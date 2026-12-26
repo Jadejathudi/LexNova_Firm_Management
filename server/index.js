@@ -32,6 +32,7 @@ app.use('/api/documents',     require('./routes/documents')(sql));
 app.use('/api/messages',      require('./routes/messages')(sql));
 app.use('/api/hearings',      require('./routes/hearings')(sql));
 app.use('/api/invoices',      require('./routes/invoices')(sql));
+app.use('/api/payments',      require('./routes/payments')(sql));
 app.use('/api/clients',       require('./routes/clients')(sql));
 app.use('/api/users',         require('./routes/users')(sql));
 app.use('/api/dashboard',     require('./routes/dashboard')(sql));

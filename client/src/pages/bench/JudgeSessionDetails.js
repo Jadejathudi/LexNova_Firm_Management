@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, JoinCallLink } from './benchConstants';
+import bringIntoView from '../../utils/bringIntoView';
+import Icon, { withIcon } from '../../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
@@ -244,7 +246,7 @@ export default function JudgeSessionDetails() {
                   border: `1px solid ${C.borderGold}`, textDecoration: 'none',
                 }}
               >
-                📁 {session.matter_ref || 'View Matter'}
+                <Icon e="📁" /> {session.matter_ref || 'View Matter'}
               </Link>
             )}
           </div>
@@ -252,7 +254,7 @@ export default function JudgeSessionDetails() {
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: C.gold, marginBottom: 6 }}>Session Details</div>
         <h1 style={{ fontFamily: "'EB Garamond',serif", fontSize: 32, fontWeight: 700, marginBottom: 4 }}>Booking {session.booking_ref}</h1>
         <p style={{ color: C.grayLight, fontSize: 13, marginBottom: 16 }}>
-          {session.client_name || session.guest_name || 'Guest Client'} · {service.icon} {service.name}
+          {session.client_name || session.guest_name || 'Guest Client'} · {withIcon(service.icon)} {service.name}
         </p>
 
         {/* Tabs */}
@@ -264,7 +266,7 @@ export default function JudgeSessionDetails() {
       </div>
 
       {error && (
-        <div style={{ background: C.ink, padding: '16px 80px 0' }}>
+        <div ref={bringIntoView} role="alert" style={{ background: C.ink, padding: '16px 80px 0' }}>
           <div style={{ background: 'rgba(220,38,38,.1)', border: '1px solid rgba(220,38,38,.3)', borderRadius: 4, padding: 14, color: '#FCA5A5', fontSize: 13 }}>
             {error}
           </div>
@@ -279,7 +281,7 @@ export default function JudgeSessionDetails() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               {/* Client info */}
               <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 6, padding: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 14 }}>📋 Client Information</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 14 }}><Icon e="📋" /> Client Information</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, marginBottom: 5 }}>Name</div>
@@ -297,16 +299,16 @@ export default function JudgeSessionDetails() {
 
               {/* Session info */}
               <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 6, padding: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 14 }}>⚖️ Session Information</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 14 }}><Icon e="⚖" /> Session Information</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 18 }}>
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, marginBottom: 5 }}>Service Type</div>
-                    <div style={{ fontSize: 14, color: C.parchment }}>{service.icon} {service.name}</div>
+                    <div style={{ fontSize: 14, color: C.parchment }}>{withIcon(service.icon)} {service.name}</div>
                     <div style={{ fontSize: 11, color: C.gray, marginTop: 3 }}>{service.dur}</div>
                   </div>
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, marginBottom: 5 }}>Format</div>
-                    <div style={{ fontSize: 14, color: C.parchment }}>{session.session_format === 'video' ? '📹 Video Call' : '📞 Phone Call'}</div>
+                    <div style={{ fontSize: 14, color: C.parchment }}>{withIcon(session.session_format === 'video' ? '📹 Video Call' : '📞 Phone Call')}</div>
                   </div>
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: C.gray, marginBottom: 5 }}>Preferred Date & Slot</div>
@@ -324,7 +326,7 @@ export default function JudgeSessionDetails() {
               {/* Intake notes */}
               {session.intake_notes && (
                 <div style={{ background: 'rgba(196,152,42,.06)', border: `1px solid ${C.borderGold}`, borderRadius: 6, padding: 24 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}>📝 Intake Brief (from ClearCase team)</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}><Icon e="📝" /> Intake Brief (from ClearCase team)</div>
                   <div style={{ fontSize: 14, color: C.grayLight, lineHeight: 1.75, whiteSpace: 'pre-wrap', fontFamily: "'EB Garamond',serif" }}>
                     {session.intake_notes}
                   </div>
@@ -333,7 +335,7 @@ export default function JudgeSessionDetails() {
 
               {/* Case summary */}
               <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 6, padding: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 14 }}>📁 Case Details</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 14 }}><Icon e="📁" /> Case Details</div>
 
                 {loadingCase ? (
                   <div style={{ color: C.gray, fontSize: 13 }}>Loading…</div>
@@ -384,13 +386,13 @@ export default function JudgeSessionDetails() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               {session.intake_notes && (
                 <div style={{ background: 'rgba(196,152,42,.06)', border: `1px solid ${C.borderGold}`, borderRadius: 6, padding: 24 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10 }}>📋 Intake Brief</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 10 }}><Icon e="📋" /> Intake Brief</div>
                   <div style={{ fontSize: 14, color: C.grayLight, lineHeight: 1.75, fontFamily: "'EB Garamond',serif", whiteSpace: 'pre-wrap' }}>{session.intake_notes}</div>
                 </div>
               )}
 
               <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 6, padding: 24 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}>🔍 Your Judicial Notes</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}><Icon e="🔍" /> Your Judicial Notes</div>
                 <p style={{ fontSize: 12, color: C.gray, marginBottom: 12 }}>These notes are shared with the client after the session is marked Completed.</p>
                 <textarea
                   value={judgeNotes}
@@ -440,7 +442,7 @@ export default function JudgeSessionDetails() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               {!session.matter_id ? (
                 <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 6, padding: 40, textAlign: 'center' }}>
-                  <div style={{ fontSize: 36, marginBottom: 14 }}>📂</div>
+                  <div style={{ fontSize: 36, marginBottom: 14 }}><Icon e="📂" /></div>
                   <p style={{ color: C.gray, fontSize: 14 }}>No matter record is linked to this session yet.</p>
                   <p style={{ color: C.gray, fontSize: 12, marginTop: 6 }}>Documents will appear here once the client's matter record is created.</p>
                 </div>
@@ -460,7 +462,7 @@ export default function JudgeSessionDetails() {
                     <div style={{ color: C.gray, fontSize: 13, padding: 20 }}>Loading documents…</div>
                   ) : docs.length === 0 ? (
                     <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 6, padding: 40, textAlign: 'center' }}>
-                      <div style={{ fontSize: 36, marginBottom: 12 }}>📄</div>
+                      <div style={{ fontSize: 36, marginBottom: 12 }}><Icon e="📄" /></div>
                       <p style={{ color: C.gray, fontSize: 14 }}>No documents uploaded yet.</p>
                     </div>
                   ) : (

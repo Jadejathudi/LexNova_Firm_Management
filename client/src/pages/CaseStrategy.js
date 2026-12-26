@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
+import Icon, { withIcon } from '../components/Icon';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F5F5F1', GRAY = '#5E6577';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
@@ -58,22 +59,22 @@ export default function CaseStrategy() {
         {/* Tool tabs */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
           {TOOLS.map(([id, label]) => (
-            <div key={id} onClick={() => setTool(id)} style={{ padding: '9px 18px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: tool === id ? NAVY : '#fff', color: tool === id ? '#fff' : GRAY, border: `1.5px solid ${tool === id ? NAVY : '#E2E8F0'}`, transition: 'all .15s' }}>{label}</div>
+            <div key={id} onClick={() => setTool(id)} style={{ padding: '9px 18px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: tool === id ? NAVY : '#fff', color: tool === id ? '#fff' : GRAY, border: `1.5px solid ${tool === id ? NAVY : '#E2E8F0'}`, transition: 'all .15s' }}>{withIcon(label)}</div>
           ))}
         </div>
 
         {/* Cross-exam builder */}
         {tool === 'cross' && (
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
+          <div className="sheet" style={{ background: '#fff', padding: '26px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: `${PURPLE}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>⚖</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: `${PURPLE}15`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}><Icon e="⚖" /></div>
               <div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: NAVY }}>Cross-Examination Question Builder</div>
                 <div style={{ fontSize: '12px', color: GRAY }}>Prepare questions you want your advocate to raise. You decide if and when to share them.</div>
               </div>
             </div>
             <div style={{ background: `${PURPLE}10`, borderRadius: '8px', padding: '10px 14px', marginBottom: '16px', fontSize: '12px', color: PURPLE, lineHeight: 1.6 }}>
-              💡 <strong>How this works:</strong> Write down questions or points you want explored during cross-examination. These stay private until you choose to share with your advocate.
+              <Icon e="💡" /> <strong>How this works:</strong> Write down questions or points you want explored during cross-examination. These stay private until you choose to share with your advocate.
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
@@ -94,8 +95,8 @@ export default function CaseStrategy() {
               style={{ width: '100%', resize: 'none', marginBottom: '12px', padding: '11px 14px', border: '1.5px solid #E2E8F0', borderRadius: '9px', fontSize: '13px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
             />
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <button onClick={addQuestion} style={{ padding: '10px 18px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>💾 Save to My Notes</button>
-              <button style={{ padding: '10px 18px', background: GRAD, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>📤 Share with Advocate</button>
+              <button onClick={addQuestion} style={{ padding: '10px 18px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}><Icon e="💾" /> Save to My Notes</button>
+              <button style={{ padding: '10px 18px', background: GRAD, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}><Icon e="📤" /> Share with Advocate</button>
               <button onClick={() => navigate('/intelligence')} style={{ padding: '10px 18px', background: 'transparent', border: `1.5px solid ${NAVY}`, color: NAVY, borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>See Sample Questions</button>
             </div>
           </div>
@@ -103,9 +104,9 @@ export default function CaseStrategy() {
 
         {/* Gap alert */}
         {tool === 'gap' && (
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
+          <div className="sheet" style={{ background: '#fff', padding: '26px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>🚩</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}><Icon e="🚩" /></div>
               <div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: NAVY }}>Flag a Gap</div>
                 <div style={{ fontSize: '12px', color: GRAY }}>Noticed something missing? Send a formal note to your advocate through the platform.</div>
@@ -128,16 +129,16 @@ export default function CaseStrategy() {
                 <option value="medium">Medium — Please review</option>
                 <option value="high">High — Before next hearing</option>
               </select>
-              <button style={{ padding: '10px 18px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}>🚩 Send Gap Alert</button>
+              <button style={{ padding: '10px 18px', background: NAVY, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}><Icon e="🚩" /> Send Gap Alert</button>
             </div>
           </div>
         )}
 
         {/* Hearing checklist */}
         {tool === 'checklist' && (
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
+          <div className="sheet" style={{ background: '#fff', padding: '26px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>✅</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}><Icon e="✅" /></div>
               <div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: NAVY }}>Hearing Prep Checklist</div>
                 <div style={{ fontSize: '12px', color: GRAY }}>Auto-generated for your case type · Corporate matter</div>
@@ -160,9 +161,9 @@ export default function CaseStrategy() {
 
         {/* Argument notes */}
         {tool === 'notes' && (
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
+          <div className="sheet" style={{ background: '#fff', padding: '26px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#EEF2FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>✏</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#EEF2FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}><Icon e="✏" /></div>
               <div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: NAVY }}>Points for Arguments</div>
                 <div style={{ fontSize: '12px', color: GRAY }}>Notes on what you want emphasised before the court</div>
@@ -187,9 +188,9 @@ export default function CaseStrategy() {
 
         {/* Evidence vault */}
         {tool === 'vault' && (
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
+          <div className="sheet" style={{ background: '#fff', padding: '26px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>📁</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}><Icon e="📁" /></div>
               <div>
                 <div style={{ fontSize: '15px', fontWeight: 700, color: NAVY }}>Annotated Evidence Vault</div>
                 <div style={{ fontSize: '12px', color: GRAY }}>Upload documents and add notes about why they matter. You control what the advocate can see.</div>
@@ -203,7 +204,7 @@ export default function CaseStrategy() {
                 { name: 'Invoice_Proof.jpg', note: 'Keep private — has our internal pricing. Don\'t share yet.', shared: false, icon: '🖼' },
               ].map((doc, i) => (
                 <div key={i} style={{ border: `1.5px solid ${doc.shared ? '#BBFFD8' : '#E2E8F0'}`, borderRadius: '12px', padding: '14px' }}>
-                  <div style={{ fontSize: '24px', marginBottom: '6px' }}>{doc.icon}</div>
+                  <div style={{ fontSize: '24px', marginBottom: '6px' }}>{withIcon(doc.icon)}</div>
                   <div style={{ fontSize: '12px', fontWeight: 700, color: NAVY, marginBottom: '4px', wordBreak: 'break-all' }}>{doc.name}</div>
                   <div style={{ fontSize: '11px', color: GRAY, lineHeight: 1.5, marginBottom: '10px', fontStyle: 'italic' }}>"{doc.note}"</div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

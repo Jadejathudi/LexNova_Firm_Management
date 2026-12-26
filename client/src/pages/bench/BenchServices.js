@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, SERVICES, DISCLAIMER } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 export default function BenchServices() {
   const navigate = useNavigate();
@@ -10,7 +11,7 @@ export default function BenchServices() {
     <div style={{ fontFamily: "'Jost',sans-serif", background: C.ink, color: C.parchment, minHeight: '100vh' }}>
       <BenchNav />
       <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
-        <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>⚖ {DISCLAIMER}</p>
+        <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}><Icon e="⚖" /> {DISCLAIMER}</p>
       </div>
 
       {/* Hero */}
@@ -32,7 +33,7 @@ export default function BenchServices() {
               display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 24, alignItems: 'center',
               background: i === 0 ? `linear-gradient(135deg,${C.charcoal},rgba(196,152,42,.05))` : C.charcoal,
             }}>
-              <div style={{ fontSize: 40 }}>{s.icon}</div>
+              <div style={{ fontSize: 40 }}>{withIcon(s.icon)}</div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
                   <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 24, fontWeight: 600, color: C.parchment }}>{s.name}</h3>
@@ -41,7 +42,7 @@ export default function BenchServices() {
                   )}
                 </div>
                 <p style={{ fontSize: 14, color: C.grayLight, lineHeight: 1.75, marginBottom: 12, fontFamily: "'EB Garamond',serif" }}>{s.desc}</p>
-                <span style={{ fontSize: 12, color: C.gray }}>⏱ {s.dur}</span>
+                <span style={{ fontSize: 12, color: C.gray }}><Icon e="⏱" /> {s.dur}</span>
               </div>
               <button
                 onClick={() => navigate('/bench/directory', { state: { serviceId: s.id } })}

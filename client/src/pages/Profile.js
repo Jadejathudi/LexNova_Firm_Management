@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { homeFor } from '../utils/roleHome';
+import PaymentSettings from '../components/PaymentSettings';
 import { Avatar, StatTile, Section, Skeleton, ROLE_LABELS } from '../components/ui';
 
 const ADVOCATE_ROLES = ['senior_advocate', 'junior_advocate'];
@@ -293,6 +294,8 @@ export default function Profile() {
               </div>
             )}
           </form>
+
+          {role === 'managing_partner' && <PaymentSettings onToast={showToast} />}
 
           <Section title="Security" subtitle="Changing your password signs you out on your other devices" delay={200}>
             <form onSubmit={changePassword} className="ui-field-grid">

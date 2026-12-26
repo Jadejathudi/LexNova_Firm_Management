@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
 import Logo from '../components/Logo';
 import { api } from '../utils/api';
+import Icon, { withIcon } from '../components/Icon';
 
-const BLUE = '#3D6FB0', TEAL = '#2E8E86', INK = '#1C2A40', INK_3 = '#121C2C';
+const TEAL = '#2E8E86', INK = '#1C2A40', INK_3 = '#121C2C';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
 const BG = '#F5F5F1', MUTED = '#5E6577', WHITE = '#FFFFFF';
-const INFO = '#2A547F', INFO_BG = '#EAF1F8';
+const INFO = '#2A547F';
 const OK = '#2F8F5B', OK_BG = '#E7F3EC';
 
 const STORIES = [
@@ -41,7 +42,7 @@ function AdvocatePreviewCard({ advocate, onBook }) {
   const langs = advocate.languages || [];
 
   return (
-    <div style={{ background: WHITE, borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 10px rgba(0,0,0,.05)', padding: '22px' }}>
+    <div className="sheet" style={{ background: WHITE, padding: '22px' }}>
       <div style={{ display: 'flex', gap: '13px', alignItems: 'flex-start', marginBottom: '14px' }}>
         <div style={{ width: '50px', height: '50px', borderRadius: '25px', background: GRAD, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#fff', fontSize: '16px', fontWeight: 800 }}>
           {initials}
@@ -59,7 +60,7 @@ function AdvocatePreviewCard({ advocate, onBook }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '14px' }}>
         {specs.slice(0, 3).map(s => <SpecBadge key={s} spec={s} />)}
       </div>
-      <div style={{ fontSize: '12px', color: MUTED, marginBottom: '14px' }}>🗣 {langs.join(' · ') || 'English'}</div>
+      <div style={{ fontSize: '12px', color: MUTED, marginBottom: '14px' }}><Icon e="🗣" /> {langs.join(' · ') || 'English'}</div>
       <div style={{ display: 'flex', gap: '8px' }}>
         <button onClick={() => onBook(advocate, 'profile')} style={{ flex: 1, padding: '9px 8px', fontSize: '13px', background: 'transparent', border: `1.5px solid ${INK}`, borderRadius: '9px', color: INK, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
           View Profile
@@ -77,16 +78,15 @@ export default function Landing() {
   const [storyIdx, setStoryIdx] = useState(0);
   const [advocates, setAdvocates] = useState([]);
 
+  // Restarts when a story is picked, so the chosen one stays for its full turn
   useEffect(() => {
-    const timer = setInterval(() => setStoryIdx(prev => (prev + 1) % STORIES.length), 3800);
-    return () => clearInterval(timer);
-  }, []);
+    const timer = setTimeout(() => setStoryIdx(prev => (prev + 1) % STORIES.length), 3800);
+    return () => clearTimeout(timer);
+  }, [storyIdx]);
 
   useEffect(() => {
     api.getAdvocates({}).then(data => setAdvocates((data || []).slice(0, 3))).catch(() => {});
   }, []);
-
-  const s = STORIES[storyIdx];
 
   const features = [
     { icon: '🔍', col: INK, t: 'Find & Connect', d: 'Browse Bar Council enrolled advocates by area of practice and location. Schedule appointments directly — video, phone, or in-person at chambers.', path: '/advocates', cta: 'Browse Advocates' },
@@ -108,47 +108,38 @@ export default function Landing() {
       <PublicNavbar />
 
       {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <div style={{ background: INK_3, padding: '90px 48px 72px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ background: INK_3, padding: '84px 48px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, opacity: .04, backgroundImage: 'radial-gradient(circle,#fff 1px,transparent 1px)', backgroundSize: '32px 32px' }} />
         <div style={{ position: 'absolute', bottom: '-40px', left: '-60px', width: '320px', height: '320px', borderRadius: '50%', background: 'rgba(61,111,176,.12)', filter: 'blur(60px)' }} />
         <div style={{ position: 'absolute', top: '-60px', right: '-60px', width: '280px', height: '280px', borderRadius: '50%', background: 'rgba(46,142,134,.10)', filter: 'blur(60px)' }} />
 
-        <div style={{ position: 'relative', maxWidth: '820px', margin: '0 auto' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(61,111,176,.18)', border: '1px solid rgba(61,111,176,.4)', borderRadius: '20px', padding: '6px 18px', marginBottom: '24px' }}>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: TEAL, display: 'inline-block' }} />
-            <span style={{ color: '#7FBDE8', fontSize: '13px', fontWeight: 600 }}>Now serving Telangana & Andhra Pradesh</span>
-          </div>
-
-          <h1 style={{ color: '#fff', fontSize: '56px', lineHeight: 1.1, marginBottom: '20px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif" }}>
-            Take Control of<br />
-            <span style={{ background: GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-              Your Legal Matter.
-            </span>
-          </h1>
-
-          <p style={{ color: 'rgba(255,255,255,.68)', fontSize: '17px', lineHeight: 1.8, maxWidth: '620px', margin: '0 auto 36px' }}>
-            Connect with Bar Council enrolled advocates. Track every step of your case. Keep your documents, messages and hearings in one place. ClearCase puts you in the driving seat.
-          </p>
-
-          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '52px' }}>
-            <button onClick={() => navigate('/advocates')} style={{ padding: '15px 36px', fontSize: '15px', borderRadius: '10px', background: GRAD, color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px -8px rgba(61,111,176,.55)' }}>
-              Find an Advocate →
-            </button>
-            <button onClick={() => navigate('/bench/directory')} className="btn-bench-judge">
-              ⚖ Ask a Judge <span style={{ fontSize: '0.6em', opacity: .75 }}>Retd.</span>
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '20px' }}>
-            {STORIES.map((_, i) => (
-              <div key={i} onClick={() => setStoryIdx(i)} style={{ width: i === storyIdx ? '28px' : '8px', height: '8px', borderRadius: '4px', background: i === storyIdx ? TEAL : 'rgba(255,255,255,.2)', transition: 'all .4s', cursor: 'pointer' }} />
-            ))}
-          </div>
-          <div style={{ padding: '20px 0' }}>
-            <div style={{ fontSize: '52px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", lineHeight: 1, background: GRAD, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', display: 'inline-block' }}>
-              {s.stat}
+        <div className="home-wrap home-hero" style={{ position: 'relative' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '22px', color: '#9CC3F0', fontSize: '14px', fontWeight: 600 }}>
+              <span className="dot dot-live" style={{ color: '#4FC3B8', background: 'currentColor' }} />
+              Now serving Telangana & Andhra Pradesh
             </div>
-            <div style={{ color: 'rgba(255,255,255,.5)', fontSize: '15px', marginTop: '8px' }}>{s.sub}</div>
+            <h1>Take Control of<br />Your Legal Matter.</h1>
+            <p style={{ color: 'rgba(255,255,255,.76)', fontSize: '17px', lineHeight: 1.75, maxWidth: '540px', marginBottom: '34px' }}>
+              Connect with Bar Council enrolled advocates. Track every step of your case. Keep your documents, messages and hearings in one place. ClearCase puts you in the driving seat.
+            </p>
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <button onClick={() => navigate('/advocates')} style={{ padding: '15px 36px', fontSize: '15px', borderRadius: '10px', background: GRAD, color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 8px 24px -8px rgba(61,111,176,.55)' }}>
+                Find an Advocate →
+              </button>
+              <button onClick={() => navigate('/bench/directory')} className="btn-bench-judge">
+                <Icon e="⚖" /> Ask a Judge <span style={{ fontSize: '0.6em', opacity: .75 }}>Retd.</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            {STORIES.map((s, i) => (
+              <button key={s.sub} type="button" className={`home-story${i === storyIdx ? ' on' : ''}`} onClick={() => setStoryIdx(i)}>
+                <strong>{withIcon(s.stat)}</strong>
+                <span><span>{s.sub}</span></span>
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -157,34 +148,33 @@ export default function Landing() {
       <div style={{ background: INK, padding: '14px 48px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 0 }}>
           {[['⚖', 'BCI Rule 36 Compliant'], ['🏛', 'Bar Council Verified Enrollment'], ['🛡', 'DPDP Act 2023'], ['⚖️', 'The Bench — Retired Judges'], ['🔔', 'Hearing Reminders']].map(([icon, text], idx) => (
-            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 24px' }}>
-              {idx > 0 && <div style={{ width: '1px', height: '20px', background: 'rgba(255,255,255,.12)', marginRight: '24px' }} />}
-              <span style={{ fontSize: '15px' }}>{icon}</span>
+            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 14px' }}>
+              <span style={{ fontSize: '15px', color: '#fff' }}>{withIcon(icon)}</span>
               <span style={{ fontSize: '13px', fontWeight: 700, color: 'rgba(255,255,255,.78)' }}>{text}</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* ── Feature cards ─────────────────────────────────────────────────── */}
-      <div style={{ background: WHITE, padding: '80px 48px' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: '56px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: BLUE, marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>What ClearCase does for you</div>
-            <h2 style={{ fontSize: '38px', color: INK, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif" }}>Your case. Your control.</h2>
-            <p style={{ color: MUTED, fontSize: '16px', marginTop: '12px', maxWidth: '560px', margin: '12px auto 0' }}>Every tool you need to stay informed, stay organised, and never feel left in the dark about your legal matter.</p>
+      {/* ── Features ──────────────────────────────────────────────────────── */}
+      <div style={{ background: WHITE, padding: '88px 48px' }}>
+        <div className="home-wrap home-split">
+          <div>
+            <div className="eyebrow" style={{ marginBottom: '10px' }}>What ClearCase does for you</div>
+            <h2 className="home-h2">Your case. Your control.</h2>
+            <p style={{ color: MUTED, fontSize: '16px', marginTop: '14px' }}>Every tool you need to stay informed, stay organised, and never feel left in the dark about your legal matter.</p>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '22px' }}>
+          <div>
             {features.map(f => (
-              <div key={f.t} style={{ background: WHITE, borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 10px rgba(0,0,0,.05)', padding: '28px', borderTop: `3px solid ${f.col}` }}>
-                <div style={{ fontSize: '32px', marginBottom: '14px' }}>{f.icon}</div>
-                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", color: INK, fontSize: '20px', fontWeight: 700, marginBottom: '10px' }}>
-                  {f.t}{f.suffix && <span style={{ fontSize: '0.5em', fontWeight: 700, color: MUTED, marginLeft: '4px' }}>{f.suffix}</span>}
-                </h3>
-                <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.75, marginBottom: '18px' }}>{f.d}</p>
-                <button onClick={() => navigate(f.path)} style={{ fontSize: '13px', padding: '9px 16px', background: 'transparent', border: `1.5px solid ${INK}`, borderRadius: '9px', color: INK, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  {f.cta} →
-                </button>
+              <div key={f.t} className="home-row" style={{ '--c': f.col }}>
+                <div className="ico">{withIcon(f.icon)}</div>
+                <div>
+                  <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", color: INK, fontSize: '20px', fontWeight: 700, marginBottom: '6px' }}>
+                    {f.t}{f.suffix && <span style={{ fontSize: '0.5em', fontWeight: 700, color: MUTED, marginLeft: '4px' }}>{f.suffix}</span>}
+                  </h3>
+                  <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.65 }}>{f.d}</p>
+                </div>
+                <button className="btn btn-outline btn-sm" onClick={() => navigate(f.path)}>{f.cta} →</button>
               </div>
             ))}
           </div>
@@ -192,23 +182,21 @@ export default function Landing() {
       </div>
 
       {/* ── Practice Area Verticals ────────────────────────────────────────── */}
-      <div style={{ background: BG, padding: '80px 48px' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: BLUE, marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Practice Areas</div>
-            <h2 style={{ fontSize: '38px', color: INK, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif" }}>Specialised legal guidance for every situation.</h2>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '22px' }}>
+      <div style={{ background: BG, padding: '88px 48px' }}>
+        <div className="home-wrap">
+          <div className="eyebrow" style={{ marginBottom: '10px' }}>Practice Areas</div>
+          <h2 className="home-h2" style={{ maxWidth: '620px', marginBottom: '40px' }}>Specialised legal guidance for every situation.</h2>
+          <div className="home-areas">
             {[
               { icon: '🏢', col: '#0E7490', title: 'Corporate Law', desc: 'Company formation, shareholder disputes, M&A, NCLT proceedings, and employment contracts handled by verified corporate advocates.', path: '/corporate', cta: 'Explore Corporate →' },
               { icon: '💳', col: '#B45309', title: 'Loan Recovery', desc: 'Dishonoured cheques, Section 138 complaints, payment defaults, willful non-payment — advocates who know how to notify, prosecute, and recover.', path: '/credit-debit', cta: 'Explore Loan Recovery →' },
               { icon: '🔐', col: '#4F46E5', title: 'Cyber Crime', desc: 'Online fraud, cyberstalking, identity theft, hacking, and digital extortion — cyber law advocates backed by IT Act expertise.', path: '/cyber-crime', cta: 'Explore Cyber Crime →' },
             ].map(v => (
-              <div key={v.title} style={{ background: WHITE, borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 10px rgba(0,0,0,.05)', padding: '28px', borderTop: `3px solid ${v.col}` }}>
-                <div style={{ fontSize: '36px', marginBottom: '14px' }}>{v.icon}</div>
-                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", color: INK, fontSize: '20px', fontWeight: 700, marginBottom: '10px' }}>{v.title}</h3>
-                <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.75, marginBottom: '18px' }}>{v.desc}</p>
-                <button onClick={() => navigate(v.path)} style={{ fontSize: '13px', padding: '9px 16px', background: v.col, border: 'none', borderRadius: '9px', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{v.cta}</button>
+              <div key={v.title} className="home-area" style={{ '--c': v.col }}>
+                <div className="ico">{withIcon(v.icon)}</div>
+                <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '26px', fontWeight: 700, marginBottom: '10px' }}>{v.title}</h3>
+                <p style={{ color: 'rgba(255,255,255,.88)', fontSize: '14px', lineHeight: 1.7, marginBottom: '18px', maxWidth: '380px' }}>{v.desc}</p>
+                <button className="btn btn-sm" onClick={() => navigate(v.path)} style={{ background: '#fff', color: INK }}>{v.cta}</button>
               </div>
             ))}
           </div>
@@ -218,16 +206,16 @@ export default function Landing() {
       {/* ── How it works ──────────────────────────────────────────────────── */}
       <div style={{ background: INK_3, padding: '80px 48px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', inset: 0, opacity: .03, backgroundImage: 'radial-gradient(circle,#fff 1px,transparent 1px)', backgroundSize: '24px 24px' }} />
-        <div style={{ maxWidth: '1100px', margin: '0 auto', textAlign: 'center', position: 'relative' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: TEAL, marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Simple process</div>
-          <h2 style={{ color: '#fff', fontSize: '38px', fontWeight: 700, marginBottom: '12px', fontFamily: "'Space Grotesk', sans-serif" }}>From confused to in control — in minutes.</h2>
-          <p style={{ color: 'rgba(255,255,255,.5)', fontSize: '15px', marginBottom: '60px' }}>No more guessing. No more silence. ClearCase keeps you informed at every step.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '32px', textAlign: 'left' }}>
+        <div className="home-wrap" style={{ position: 'relative' }}>
+          <div className="eyebrow" style={{ color: '#6FD0C6', marginBottom: '10px' }}>Simple process</div>
+          <h2 className="home-h2" style={{ color: '#fff', maxWidth: '640px', marginBottom: '14px' }}>From confused to in control — in minutes.</h2>
+          <p style={{ color: 'rgba(255,255,255,.66)', fontSize: '15px', marginBottom: '48px' }}>No more guessing. No more silence. ClearCase keeps you informed at every step.</p>
+          <div className="home-steps">
             {steps.map(x => (
               <div key={x.n}>
-                <div style={{ color: TEAL, fontSize: '56px', fontWeight: 700, opacity: .35, fontFamily: "'Space Grotesk', sans-serif", lineHeight: 1 }}>{x.n}</div>
+                <div style={{ color: '#6FD0C6', fontSize: '30px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", lineHeight: 1 }}>{x.n}</div>
                 <h3 style={{ color: '#fff', fontSize: '18px', fontWeight: 700, margin: '8px 0 10px', fontFamily: "'Space Grotesk', sans-serif" }}>{x.t}</h3>
-                <p style={{ color: 'rgba(255,255,255,.5)', fontSize: '14px', lineHeight: 1.75 }}>{x.d}</p>
+                <p style={{ color: 'rgba(255,255,255,.7)', fontSize: '14px', lineHeight: 1.75 }}>{x.d}</p>
               </div>
             ))}
           </div>
@@ -240,13 +228,9 @@ export default function Landing() {
       {/* ── Advocate preview ──────────────────────────────────────────────── */}
       <div style={{ background: BG, padding: '80px 48px' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: BLUE, marginBottom: '10px', fontFamily: "'JetBrains Mono', monospace" }}>Advocate Directory</div>
-            <h2 style={{ fontSize: '38px', color: INK, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif" }}>Bar Council Enrolled Advocates</h2>
-          </div>
-          <div style={{ background: INFO_BG, borderLeft: `3px solid ${BLUE}`, borderRadius: '0 8px 8px 0', padding: '10px 16px', maxWidth: '760px', margin: '16px auto 28px' }}>
-            <p style={{ fontSize: '12px', color: INFO, lineHeight: 1.6 }}>Listings are for informational purposes. ClearCase does not rank or recommend advocates. Information is self-declared by each advocate.</p>
-          </div>
+          <div className="eyebrow" style={{ marginBottom: '10px' }}>Advocate Directory</div>
+          <h2 className="home-h2">Bar Council Enrolled Advocates</h2>
+          <p style={{ fontSize: '13px', color: INFO, lineHeight: 1.6, maxWidth: '760px', margin: '12px 0 28px' }}>Listings are for informational purposes. ClearCase does not rank or recommend advocates. Information is self-declared by each advocate.</p>
           {advocates.length > 0 ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
               {advocates.map(a => (
@@ -260,7 +244,7 @@ export default function Landing() {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
               {[1, 2, 3].map(i => (
-                <div key={i} style={{ background: WHITE, borderRadius: '16px', border: '1px solid #E2E8F0', padding: '22px', minHeight: '200px', animation: 'pulse 1.5s ease infinite' }}>
+                <div className="sheet" key={i} style={{ background: WHITE, padding: '22px', minHeight: '200px', animation: 'pulse 1.5s ease infinite' }}>
                   <div style={{ height: '50px', background: '#F1F5F9', borderRadius: '25px', width: '50px', marginBottom: '14px' }} />
                   <div style={{ height: '16px', background: '#F1F5F9', borderRadius: '8px', marginBottom: '8px', width: '70%' }} />
                   <div style={{ height: '12px', background: '#F1F5F9', borderRadius: '8px', width: '50%' }} />
@@ -279,7 +263,7 @@ export default function Landing() {
       {/* ── Urgent CTA ────────────────────────────────────────────────────── */}
       <div style={{ background: '#1A0808', padding: '48px', textAlign: 'center', borderTop: '3px solid #DC2626' }}>
         <div style={{ maxWidth: '640px', margin: '0 auto' }}>
-          <div style={{ fontSize: '32px', marginBottom: '12px' }}>🚨</div>
+          <div style={{ fontSize: '32px', marginBottom: '12px' }}><Icon e="🚨" /></div>
           <h2 style={{ color: '#fff', fontSize: '28px', fontWeight: 700, marginBottom: '10px', fontFamily: "'Space Grotesk', sans-serif" }}>Facing an urgent legal situation?</h2>
           <p style={{ color: 'rgba(255,255,255,.58)', fontSize: '15px', lineHeight: 1.75, marginBottom: '8px' }}>Arrest. Property dispute. Legal notice. Send us an urgent request and our team will call you.</p>
           <p style={{ color: 'rgba(255,255,255,.3)', fontSize: '12px', marginBottom: '24px' }}>No payment is taken online. Our team is available Mon–Sat, 9 AM–6 PM IST.</p>

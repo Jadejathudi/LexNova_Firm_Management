@@ -5,6 +5,7 @@ import { useUnread } from '../context/UnreadContext';
 import { UnreadBadge } from '../components/NavIcons';
 import { useChat, formatMessageTime } from '../utils/useChat';
 import { api } from '../utils/api';
+import { withIcon } from '../components/Icon';
 
 // Matters and filed cases each have their own chat; both are listed here
 function toChats(matters, cases) {
@@ -82,7 +83,7 @@ export default function SecureMessaging() {
             <div className="name">{otherSide}</div>
             <div className="about">{selected.ref}{selected.title ? ` · ${selected.title}` : ''}</div>
           </div>
-          <div className="encrypted">{user?.role === 'client' ? '🔒 Private to you and your legal team' : '🔒 Private to the client and legal team'}</div>
+          <div className="encrypted">{withIcon(user?.role === 'client' ? '🔒 Private to you and your legal team' : '🔒 Private to the client and legal team')}</div>
         </div>
       )}
 

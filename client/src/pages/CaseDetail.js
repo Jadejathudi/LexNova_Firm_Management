@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { useChat, formatMessageTime } from '../utils/useChat';
+import Icon, { withIcon } from '../components/Icon';
 
 const STATUS_BADGE = {
   intake: 'badge-draft', active: 'badge-active', hearing_pending: 'badge-pending',
@@ -38,6 +39,7 @@ export default function CaseDetail() {
   const [documents, setDocuments] = useState([]);
   const { messages, loading: chatLoading, error: chatError, sending, send } = useChat('case', id, tab === 'messages');
   const [invoices, setInvoices] = useState([]);
+  const [upi, setUpi] = useState({ enabled: false, payments: {} });
   const [loading, setLoading] = useState(true);
   const [newMessage, setNewMessage] = useState('');
 
@@ -104,6 +106,10 @@ export default function CaseDetail() {
       setSavingConflict(false);
     }
   };
+
+  useEffect(() => {
+    if (user?.role === 'client') api.getMyPayments().then(setUpi).catch(() => {});
+  }, [user?.role]);
 
   useEffect(() => {
     loadAll().catch(console.error).finally(() => setLoading(false));
@@ -229,17 +235,17 @@ export default function CaseDetail() {
         </div>
         <div className="case-info" style={{ fontSize: 18, fontWeight: 700, color: '#1C2A40', marginTop: 6 }}>{matter.title}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: 8 }}>
-          {matter.court_name && <div className="case-info">📍 {matter.court_name}</div>}
-          {matter.matter_type && <div className="case-info">⚖️ {matter.matter_type.charAt(0).toUpperCase() + matter.matter_type.slice(1)}</div>}
-          <div className="case-info">📅 Filed: {new Date(matter.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-          {leadAdvocate && <div className="case-info">👤 {leadAdvocate.full_name}</div>}
+          {matter.court_name && <div className="case-info"><Icon e="📍" /> {matter.court_name}</div>}
+          {matter.matter_type && <div className="case-info"><Icon e="⚖" /> {matter.matter_type.charAt(0).toUpperCase() + matter.matter_type.slice(1)}</div>}
+          <div className="case-info"><Icon e="📅" /> Filed: {new Date(matter.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+          {leadAdvocate && <div className="case-info"><Icon e="👤" /> {leadAdvocate.full_name}</div>}
         </div>
       </div>
 
       {/* Save message */}
       {saveMsg && (
         <div style={{ margin: '12px 0', padding: '10px 16px', borderRadius: 8, fontSize: 14, fontWeight: 600, background: saveMsg.type === 'success' ? '#DCFCE7' : '#FEF2F2', color: saveMsg.type === 'success' ? '#166534' : '#B91C1C' }}>
-          {saveMsg.type === 'success' ? '✅' : '❌'} {saveMsg.text}
+          {withIcon(saveMsg.type === 'success' ? '✅' : '❌')} {saveMsg.text}
         </div>
       )}
 
@@ -247,7 +253,7 @@ export default function CaseDetail() {
       <div className="tabs">
         {TABS.map(t => (
           <div key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
-            {t.label}
+            {withIcon(t.label)}
           </div>
         ))}
       </div>
@@ -262,7 +268,7 @@ export default function CaseDetail() {
               onClick={() => setEditing(true)}
               style={{ marginBottom: 16 }}
             >
-              ✏️ Edit Case Details
+              <Icon e="✏" /> Edit Case Details
             </button>
           )}
 
@@ -304,7 +310,7 @@ export default function CaseDetail() {
               </div>
               <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
                 <button className="btn btn-navy btn-sm" onClick={saveEdit} disabled={saving}>
-                  {saving ? 'Saving…' : '✅ Save Changes'}
+                  {withIcon(saving ? 'Saving…' : '✅ Save Changes')}
                 </button>
                 <button className="btn btn-outline btn-sm" onClick={() => setEditing(false)} disabled={saving}>
                   Cancel
@@ -337,7 +343,7 @@ export default function CaseDetail() {
                       </label>
                     ) : (
                       <span style={{ fontWeight: 700, color: matter.conflict_checked ? '#15803D' : '#B91C1C' }}>
-                        {matter.conflict_checked ? '✅ Checked' : '⚠️ Pending'}
+                        {withIcon(matter.conflict_checked ? '✅ Checked' : '⚠️ Pending')}
                       </span>
                     )
                   } />
@@ -363,7 +369,7 @@ export default function CaseDetail() {
                   {matter.advocates.map(a => (
                     <div key={a.user_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #F1F5F9' }}>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 14, color: '#1C2A40' }}>👤 {a.full_name}</div>
+                        <div style={{ fontWeight: 600, fontSize: 14, color: '#1C2A40' }}><Icon e="👤" /> {a.full_name}</div>
                         <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>{a.role_on_matter?.replace('_', ' ')}</div>
                       </div>
                       <div style={{ textAlign: 'right', fontSize: 12, color: '#64748B' }}>
@@ -459,7 +465,7 @@ export default function CaseDetail() {
                     </div>
                     <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
                       <button className="btn btn-navy btn-sm" onClick={saveHearingEdit} disabled={savingHearing || !editHearingForm.hearing_date || !editHearingForm.court_name}>
-                        {savingHearing ? 'Saving…' : '✅ Save'}
+                        {withIcon(savingHearing ? 'Saving…' : '✅ Save')}
                       </button>
                       <button className="btn btn-outline btn-sm" onClick={() => setEditingHearingId(null)} disabled={savingHearing}>Cancel</button>
                     </div>
@@ -472,7 +478,7 @@ export default function CaseDetail() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div>
                       <div className="tl-date">
-                        {isPast ? '✅' : isNext ? '🔵' : '○'}{' '}
+                        {withIcon(isPast ? '✅' : isNext ? '🔵' : '○')}{' '}
                         {new Date(String(h.hearing_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
                         {h.hearing_time && ` · ${h.hearing_time}`}
                       </div>
@@ -482,7 +488,7 @@ export default function CaseDetail() {
                     </div>
                     {canEdit && (
                       <button className="btn btn-outline btn-sm" style={{ fontSize: 11, padding: '4px 10px', marginLeft: 8, flexShrink: 0 }} onClick={() => startEditHearing(h)}>
-                        ✏️ Edit
+                        <Icon e="✏" /> Edit
                       </button>
                     )}
                   </div>
@@ -495,11 +501,11 @@ export default function CaseDetail() {
           {leadAdvocate && user?.role === 'client' && (
             <div className="card" style={{ marginTop: 24 }}>
               <h3 style={{ marginBottom: 8 }}>Your Advocate</h3>
-              <p style={{ fontWeight: 600 }}>👤 {leadAdvocate.full_name}</p>
-              {leadAdvocate.phone && <p style={{ fontSize: 13, color: '#64748B' }}>📞 {leadAdvocate.phone}</p>}
-              {leadAdvocate.email && <p style={{ fontSize: 13, color: '#64748B' }}>✉️ {leadAdvocate.email}</p>}
+              <p style={{ fontWeight: 600 }}><Icon e="👤" /> {leadAdvocate.full_name}</p>
+              {leadAdvocate.phone && <p style={{ fontSize: 13, color: '#64748B' }}><Icon e="📞" /> {leadAdvocate.phone}</p>}
+              {leadAdvocate.email && <p style={{ fontSize: 13, color: '#64748B' }}><Icon e="✉" /> {leadAdvocate.email}</p>}
               <button className="btn btn-gold btn-sm" style={{ marginTop: 12 }} onClick={() => setTab('messages')}>
-                💬 Message Now
+                <Icon e="💬" /> Message Now
               </button>
             </div>
           )}
@@ -546,13 +552,13 @@ export default function CaseDetail() {
               />
               {uploading ? (
                 <>
-                  <div style={{ fontSize: 32, marginBottom: 8 }}>⏳</div>
+                  <div style={{ fontSize: 32, marginBottom: 8 }}><Icon e="⏳" /></div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>Uploading document…</div>
                   <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>Please wait, do not close this page</div>
                 </>
               ) : (
                 <>
-                  <div style={{ fontSize: 30, marginBottom: 8 }}>☁️</div>
+                  <div style={{ fontSize: 30, marginBottom: 8 }}><Icon e="☁" /></div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>Upload Document</div>
                   <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>Click or drag & drop a file here</div>
                   <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 10, flexWrap: 'wrap' }}>
@@ -568,13 +574,13 @@ export default function CaseDetail() {
 
           {uploadError && (
             <div style={{ background: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 13, color: '#DC2626', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>⚠️ {uploadError}</span>
+              <span><Icon e="⚠" /> {uploadError}</span>
               <button onClick={() => setUploadError(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', fontSize: 18, lineHeight: 1, padding: '0 4px' }}>×</button>
             </div>
           )}
 
           <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 5 }}>
-            🔒 Stored securely on Vercel Blob · {documents.length} file{documents.length !== 1 ? 's' : ''}
+            <Icon e="🔒" /> Stored securely on Vercel Blob · {documents.length} file{documents.length !== 1 ? 's' : ''}
           </div>
 
           {documents.map(d => {
@@ -589,8 +595,8 @@ export default function CaseDetail() {
             const hasValidUrl = d.stored_path && d.stored_path.startsWith('http');
 
             return (
-              <div key={d.document_id} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderLeft: `4px solid ${accentColor}`, borderRadius: 10, padding: '14px 16px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}>
-                <div style={{ fontSize: 26, flexShrink: 0 }}>{icon}</div>
+              <div className="sheet" key={d.document_id} style={{ background: '#FFFFFF', borderLeft: `4px solid ${accentColor}`, padding: '14px 16px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ fontSize: 26, flexShrink: 0 }}>{withIcon(icon)}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, fontSize: 14, color: '#1C2A40', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {d.filename}
@@ -630,7 +636,7 @@ export default function CaseDetail() {
 
           {documents.length === 0 && (
             <div style={{ textAlign: 'center', padding: '36px 20px', background: '#F8FAFC', borderRadius: 12, border: '1px dashed #E2E8F0' }}>
-              <div style={{ fontSize: 40, marginBottom: 10 }}>📂</div>
+              <div style={{ fontSize: 40, marginBottom: 10 }}><Icon e="📂" /></div>
               <div style={{ fontSize: 14, fontWeight: 600, color: '#475569', marginBottom: 4 }}>No documents yet</div>
               <div style={{ fontSize: 12, color: '#94A3B8' }}>
                 {canEdit ? 'Upload the first document using the zone above' : 'Your advocate will upload relevant case documents here'}
@@ -684,6 +690,11 @@ export default function CaseDetail() {
               <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 8 }}>
                 Base: ₹{inv.amount_base?.toLocaleString('en-IN')} + GST: ₹{inv.gst_amount?.toLocaleString('en-IN')}
               </div>
+              {user?.role === 'client' && ['sent', 'overdue'].includes(inv.status) && (
+                upi.payments[inv.invoice_id] === 'submitted'
+                  ? <div style={{ marginTop: 10 }}><span className="badge badge-pending">Payment being checked</span></div>
+                  : upi.enabled && <button className="btn btn-primary btn-sm" style={{ marginTop: 10 }} onClick={() => navigate(`/pay/${inv.invoice_id}`)}>Pay by UPI</button>
+              )}
             </div>
           ))}
           {invoices.length === 0 && <p style={{ color: '#94A3B8', textAlign: 'center', padding: 20 }}>No invoices yet.</p>}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../utils/api';
 import SampleNotice from '../components/SampleNotice';
+import Icon from '../components/Icon';
 
 // Answers use **bold** and *italic* marks
 function formatAnswer(text) {
@@ -49,7 +50,7 @@ export default function AILegalGuide() {
   return (
     <div className="ai-guide page-with-nav">
       <button className="back-btn" onClick={() => window.history.back()}>← Back</button>
-      <h2 style={{ color: '#1C2A40', marginBottom: 4 }}>AI Legal Guide 🤖</h2>
+      <h2 style={{ color: '#1C2A40', marginBottom: 4 }}>AI Legal Guide <Icon e="🤖" /></h2>
       <SampleNotice label="General guidance">
         Answers here are pre-written general information, chosen by matching words in your question. They are not live AI and not legal advice. For your own situation, speak to an advocate.
       </SampleNotice>
@@ -57,7 +58,7 @@ export default function AILegalGuide() {
       {conversation.length === 0 && (
         <>
           <div className="ai-bubble">
-            🤖 Hello! Pick a common legal question below, or type your own to find general guidance on it.
+            <Icon e="🤖" /> Hello! Pick a common legal question below, or type your own to find general guidance on it.
           </div>
           <h3 style={{ fontSize: 15, marginBottom: 12, color: '#475569' }}>Quick Questions:</h3>
           <div className="suggested-questions">
@@ -76,11 +77,11 @@ export default function AILegalGuide() {
             <div>
               <div className="ai-bubble">
                 <div className="ai-response">{formatAnswer(msg.text)}</div>
-                {msg.disclaimer && <div className="disclaimer">⚖️ {msg.disclaimer}</div>}
+                {msg.disclaimer && <div className="disclaimer"><Icon e="⚖" /> {msg.disclaimer}</div>}
               </div>
               {msg.escalate && (
                 <div className="ai-escalate">
-                  ⚠️ For your specific situation, we recommend speaking with an advocate.{' '}
+                  <Icon e="⚠" /> For your specific situation, we recommend speaking with an advocate.{' '}
                   <a href="/book" style={{ fontWeight: 600 }}>Book a Free Consultation →</a>
                 </div>
               )}

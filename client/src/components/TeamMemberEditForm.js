@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../utils/api';
+import bringIntoView from '../utils/bringIntoView';
 
 const TIERS = [
   ['hc', 'Retired High Court Judge'],
@@ -153,7 +154,7 @@ export default function TeamMemberEditForm({ member, onCancel, onSaved }) {
         <button type="button" onClick={onCancel} style={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 5, padding: '7px 12px', color: '#475569', cursor: 'pointer' }}>Cancel</button>
       </div>
 
-      {error && <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 5, padding: '9px 12px', marginBottom: 14, color: '#B42318', fontSize: 13 }}>{error}</div>}
+      {error && <div ref={bringIntoView} role="alert" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 5, padding: '9px 12px', marginBottom: 14, color: '#B42318', fontSize: 13 }}>{error}</div>}
 
       <form onSubmit={save}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 13, marginBottom: 18 }}>

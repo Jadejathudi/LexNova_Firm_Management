@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
+import { withIcon } from '../../components/Icon';
 
 export default function CRMClients() {
   const [clients, setClients] = useState([]);
@@ -35,7 +36,7 @@ export default function CRMClients() {
               <td>{c.email || '—'}</td>
               <td>{c.phone || '—'}</td>
               <td><span className="badge badge-active">{c.client_type || '—'}</span></td>
-              <td>{c.kyc_verified ? '✅' : '❌'}</td>
+              <td>{withIcon(c.kyc_verified ? '✅' : '❌')}</td>
               <td>{c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '—'}</td>
             </tr>
           ))}

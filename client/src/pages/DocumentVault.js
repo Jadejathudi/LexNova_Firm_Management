@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import Icon, { withIcon } from '../components/Icon';
 
 const CAN_MANAGE_ROLES = ['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate'];
 
@@ -73,14 +74,14 @@ export default function DocumentVault() {
     <div className="doc-vault page-with-nav" style={{ maxWidth: 800, margin: '0 auto', padding: '20px 16px 80px' }}>
       <button className="back-btn" onClick={() => window.history.back()}>← Back</button>
 
-      <h2 style={{ color: '#1C2A40', marginBottom: 4, fontSize: 22, fontWeight: 700 }}>📄 Document Vault</h2>
+      <h2 style={{ color: '#1C2A40', marginBottom: 4, fontSize: 22, fontWeight: 700 }}><Icon e="📄" /> Document Vault</h2>
       <p style={{ fontSize: 12, color: '#94A3B8', marginBottom: 20 }}>
-        🔒 All documents stored securely on Vercel Blob · {documents.length} file{documents.length !== 1 ? 's' : ''}
+        <Icon e="🔒" /> All documents stored securely on Vercel Blob · {documents.length} file{documents.length !== 1 ? 's' : ''}
       </p>
 
       {/* Upload panel — advocates / managing partners only */}
       {canManage && (
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '20px', marginBottom: 24 }}>
+        <div className="sheet" style={{ background: '#FFFFFF', padding: '20px', marginBottom: 24 }}>
           <div style={{ fontWeight: 700, fontSize: 15, color: '#1C2A40', marginBottom: 14 }}>Upload New Document</div>
 
           <div className="form-group" style={{ marginBottom: 14 }}>
@@ -126,13 +127,13 @@ export default function DocumentVault() {
               />
               {uploading ? (
                 <>
-                  <div style={{ fontSize: 28, marginBottom: 8 }}>⏳</div>
+                  <div style={{ fontSize: 28, marginBottom: 8 }}><Icon e="⏳" /></div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>Uploading…</div>
                   <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 4 }}>Please wait</div>
                 </>
               ) : (
                 <>
-                  <div style={{ fontSize: 28, marginBottom: 8 }}>☁️</div>
+                  <div style={{ fontSize: 28, marginBottom: 8 }}><Icon e="☁" /></div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>Click or drag & drop a file</div>
                   <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 10, flexWrap: 'wrap' }}>
                     {['PDF', 'DOCX', 'JPG', 'PNG'].map(t => (
@@ -147,7 +148,7 @@ export default function DocumentVault() {
 
           {uploadError && (
             <div style={{ background: '#FEE2E2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '10px 14px', marginTop: 12, fontSize: 13, color: '#DC2626', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>⚠️ {uploadError}</span>
+              <span><Icon e="⚠" /> {uploadError}</span>
               <button onClick={() => setUploadError(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', fontSize: 18, lineHeight: 1, padding: '0 4px' }}>×</button>
             </div>
           )}
@@ -189,11 +190,11 @@ export default function DocumentVault() {
         const hasValidUrl = d.stored_path && d.stored_path.startsWith('http');
 
         return (
-          <div
+          <div className="sheet"
             key={d.document_id}
-            style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderLeft: `4px solid ${accentColor}`, borderRadius: 10, padding: '14px 16px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}
+            style={{ background: '#FFFFFF', borderLeft: `4px solid ${accentColor}`, padding: '14px 16px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 14 }}
           >
-            <div style={{ fontSize: 26, flexShrink: 0 }}>{icon}</div>
+            <div style={{ fontSize: 26, flexShrink: 0 }}>{withIcon(icon)}</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 14, color: '#1C2A40', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {d.filename}
@@ -235,7 +236,7 @@ export default function DocumentVault() {
 
       {filtered.length === 0 && (
         <div style={{ textAlign: 'center', padding: '40px 20px', background: '#F8FAFC', borderRadius: 12, border: '1px dashed #E2E8F0' }}>
-          <div style={{ fontSize: 44, marginBottom: 10 }}>📂</div>
+          <div style={{ fontSize: 44, marginBottom: 10 }}><Icon e="📂" /></div>
           <div style={{ fontSize: 15, fontWeight: 600, color: '#475569', marginBottom: 4 }}>No documents found</div>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>
             {canManage ? 'Upload documents from a case or use the panel above' : 'Your advocate will upload relevant documents here'}

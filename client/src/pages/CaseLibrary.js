@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
 import SampleNotice from '../components/SampleNotice';
+import Icon from '../components/Icon';
 
 const NAVY = '#1C2A40', BG = '#F5F5F1', GRAY = '#5E6577';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
@@ -69,13 +70,13 @@ export default function CaseLibrary() {
             const color = AREA_COLORS[c.area] || NAVY;
             const isOpen = expanded === c.id;
             return (
-              <div key={c.id} onClick={() => setExpanded(isOpen ? null : c.id)} style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '22px', borderLeft: `4px solid ${color}`, cursor: 'pointer', transition: 'box-shadow .2s' }}>
+              <div className="sheet sheet-go" key={c.id} onClick={() => setExpanded(isOpen ? null : c.id)} style={{ background: '#fff', padding: '22px', borderLeft: `4px solid ${color}`, cursor: 'pointer' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '10px' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '17px', fontWeight: 700, color: NAVY, marginBottom: '6px' }}>{c.title}</div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '11px', fontWeight: 700, borderRadius: '20px', padding: '3px 11px', background: '#EEF2FF', color: NAVY }}>📍 {c.court}</span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '11px', fontWeight: 700, borderRadius: '20px', padding: '3px 11px', background: '#F1F5F9', color: GRAY }}>📅 {c.year}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '11px', fontWeight: 700, borderRadius: '20px', padding: '3px 11px', background: '#EEF2FF', color: NAVY }}><Icon e="📍" /> {c.court}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '11px', fontWeight: 700, borderRadius: '20px', padding: '3px 11px', background: '#F1F5F9', color: GRAY }}><Icon e="📅" /> {c.year}</span>
                       <span style={{ display: 'inline-flex', alignItems: 'center', fontSize: '11px', fontWeight: 700, borderRadius: '20px', padding: '3px 11px', background: `${color}18`, color }}>{c.area}</span>
                     </div>
                   </div>
@@ -86,7 +87,7 @@ export default function CaseLibrary() {
                   <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '14px' }}>
                     <p style={{ fontSize: '13px', color: GRAY, lineHeight: 1.7, marginBottom: '12px' }}>{c.summary}</p>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-                      <div style={{ fontSize: '12px', color: '#92400E', background: '#FFF8E8', borderRadius: '6px', padding: '5px 10px' }}>🔑 Key factors: {c.key}</div>
+                      <div style={{ fontSize: '12px', color: '#92400E', background: '#FFF8E8', borderRadius: '6px', padding: '5px 10px' }}><Icon e="🔑" /> Key factors: {c.key}</div>
                       <button onClick={e => { e.stopPropagation(); navigate('/intelligence'); }} style={{ padding: '7px 14px', background: 'transparent', border: `1.5px solid ${NAVY}`, borderRadius: '8px', color: NAVY, fontWeight: 700, fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }}>View in Intelligence →</button>
                     </div>
                   </div>

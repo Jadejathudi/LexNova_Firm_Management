@@ -3,12 +3,14 @@
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const { JWT_SECRET } = require('../middleware/auth');
-const { sendEmail, deliveryMode } = require('./email');
+const { sendEmail, deliveryMode, deliveryResult } = require('./email');
 
 const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;       // wrong codes allowed per code sent
 const RESEND_SECONDS = 60;    // wait between codes to one email
 const MAX_SENDS_PER_HOUR = 5; // codes per email, for each purpose
+
+const INVALID_EMAIL = 'Entered email address is not valid.';
 
 const EMAILS = {
   register: { title: 'Your ClearCase verification code', ignore: "If you didn't try to create an account, you can ignore this email." },
@@ -27,17 +29,19 @@ const hashCode = (codeId, code) => crypto.createHmac('sha256', JWT_SECRET).updat
 const sameHash = (a, b) => crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 
 // payload.skip_email: nobody has this email, so nothing is sent and the answer looks the same
+// Returns the delivery mode, and the email's id when Resend sent it
 async function deliver(purpose, email, code, payload) {
+  let id;
   try {
     const mode = deliveryMode();
     if (!payload.skip_email) {
       const { title, ignore } = EMAILS[purpose];
-      await sendEmail({
+      id = await sendEmail({
         to: email, subject: `${code} is your ClearCase code`,
         title, code, lines: [`It expires in ${CODE_MINUTES} minutes.`, ignore],
       });
     }
-    return mode;
+    return { mode, id };
   } catch (err) {
     console.error('[EMAIL] Code not sent:', err.message);
     throw new CodeError(502, "We couldn't send the email. Please try again in a minute.");
@@ -55,8 +59,25 @@ module.exports = function (sql) {
     if (recent.sends >= MAX_SENDS_PER_HOUR) throw new CodeError(429, 'Too many codes requested for this email. Please try again in an hour.');
   }
 
+  // Sends the first code. At sign-up it also waits to hear whether the mailbox exists. Not for a
+  // password reset: there, a different answer would tell a stranger who has an account.
+  async function sendFirst(code_id, purpose, email, code, payload) {
+    const { mode, id } = await deliver(purpose, email, code, payload);
+    const result = purpose === 'register' ? await deliveryResult(id) : 'unchecked';
+    if (result === 'refused') {
+      // Remembered for a day, so trying the same address again sends nothing
+      await sql`UPDATE email_codes SET payload = payload || '{"no_mailbox": true}'::jsonb WHERE code_id = ${code_id}`;
+      throw new CodeError(400, INVALID_EMAIL);
+    }
+    // "In a minute" matches RESEND_SECONDS, which applies to the next try
+    if (result === 'no_answer') throw new CodeError(504, "We couldn't confirm this email address in time. Please try again in a minute.");
+    return { code_id, email, delivery: mode };
+  }
+
   async function start(purpose, email, payload) {
     await sql`DELETE FROM email_codes WHERE last_sent_at < NOW() - INTERVAL '1 day'`;
+    const [refused] = await sql`SELECT 1 FROM email_codes WHERE purpose = 'register' AND purpose = ${purpose} AND email = ${email} AND payload ? 'no_mailbox' LIMIT 1`;
+    if (refused) throw new CodeError(400, INVALID_EMAIL);
     await checkSendLimits(purpose, email);
     // The random id goes only to the browser that asked. A code works only with its
     // own id, so nobody can swap their details into someone else's request.
@@ -66,7 +87,7 @@ module.exports = function (sql) {
       INSERT INTO email_codes (code_id, purpose, email, payload, code_hash, expires_at)
       VALUES (${code_id}, ${purpose}, ${email}, ${JSON.stringify(payload)}::jsonb, ${hashCode(code_id, code)},
               NOW() + make_interval(mins => ${CODE_MINUTES}::int))`;
-    return { code_id, email, delivery: await deliver(purpose, email, code, payload) };
+    return sendFirst(code_id, purpose, email, code, payload);
   }
 
   // A new code for the same request; the old one stops working
@@ -80,7 +101,8 @@ module.exports = function (sql) {
       SET code_hash = ${hashCode(code_id, code)}, expires_at = NOW() + make_interval(mins => ${CODE_MINUTES}::int),
           attempts = 0, send_count = send_count + 1, last_sent_at = NOW()
       WHERE code_id = ${code_id}`;
-    return { code_id, email: row.email, delivery: await deliver(row.purpose, row.email, code, row.payload) };
+    const { mode } = await deliver(row.purpose, row.email, code, row.payload);
+    return { code_id, email: row.email, delivery: mode };
   }
 
   // Returns { email, payload } when the code is right
@@ -102,3 +124,4 @@ module.exports = function (sql) {
 };
 
 module.exports.CodeError = CodeError;
+module.exports.INVALID_EMAIL = INVALID_EMAIL;

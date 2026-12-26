@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { homeFor } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import Icon from '../components/Icon';
 
 
 export default function Login() {
@@ -33,8 +34,8 @@ export default function Login() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#121C2C' }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 40, width: '100%', maxWidth: 420, boxShadow: '0 24px 48px rgba(0,0,0,.28)' }}>
+    <div className="mesh" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="rise" style={{ background: 'white', borderRadius: '28px 8px 28px 28px', padding: 40, width: '100%', maxWidth: 420, boxShadow: '0 24px 48px rgba(0,0,0,.28)' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <Logo size={48} variant="light" style={{ display: 'inline-block' }} />
           <h1 style={{ fontSize: 24, color: '#1C2A40', marginTop: 8, fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700 }}>ClearCase</h1>
@@ -43,7 +44,7 @@ export default function Login() {
 
         {message && (
           <div style={{ background: '#FAF0DF', border: '1px solid rgba(176,127,42,.3)', borderRadius: 11, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#7A5A1A', fontWeight: 600 }}>
-            🔒 {message}
+            <Icon e="🔒" /> {message}
           </div>
         )}
         {from && !message && (

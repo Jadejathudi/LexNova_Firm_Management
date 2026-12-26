@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { UnreadProvider } from './context/UnreadContext';
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
+import PageFade from './components/PageFade';
+import { IconDefs } from './components/Icon';
 import Landing from './pages/Landing';
 import AdvocatesList from './pages/AdvocatesList';
 import AdvocateProfile from './pages/AdvocateProfile';
@@ -21,6 +23,7 @@ import DocumentVault from './pages/DocumentVault';
 import SecureMessaging from './pages/SecureMessaging';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
+import PayInvoice from './pages/PayInvoice';
 import AdvocateDashboard from './pages/AdvocateDashboard';
 import CRMLayout from './pages/crm/CRMLayout';
 import CRMHome from './pages/crm/CRMHome';
@@ -141,7 +144,9 @@ function InternalLayout({ children }) {
 function AppRoutes() {
   return (
     <>
+      <IconDefs />
       <BCIDisclaimer />
+      <PageFade>
       <Routes>
       {/* Public routes */}
       <Route path="/" element={<Landing />} />
@@ -189,6 +194,9 @@ function AppRoutes() {
       <Route path="/consultation/:id" element={
         <PrivateRoute><ClientLayout><ConsultationDetails /></ClientLayout></PrivateRoute>
       } />
+      <Route path="/pay/:invoiceId" element={
+        <ClientRoute><ClientLayout><PayInvoice /></ClientLayout></ClientRoute>
+      } />
       <Route path="/cases" element={
         <ClientRoute><ClientLayout><CasesList /></ClientLayout></ClientRoute>
       } />
@@ -230,7 +238,8 @@ function AppRoutes() {
 
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
+      </Routes>
+      </PageFade>
     </>
   );
 }

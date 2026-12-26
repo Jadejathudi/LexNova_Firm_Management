@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUnread } from '../context/UnreadContext';
 import { CHAT_ROLES } from '../utils/roleHome';
+import Icon from './Icon';
 
 export function UnreadBadge({ count }) {
   return count > 0 ? <span className="count">{count > 99 ? '99+' : count}</span> : null;
@@ -17,11 +18,11 @@ export default function NavIcons() {
     <>
       {CHAT_ROLES.includes(user.role) && (
         <Link to="/chat" className="notif-badge" title="Chat" aria-label={`Chat, ${messages} unread`}>
-          💬<UnreadBadge count={messages} />
+          <Icon e="💬" /><UnreadBadge count={messages} />
         </Link>
       )}
       <Link to="/notifications" className="notif-badge" title="Notifications" aria-label={`Notifications, ${count} unread`}>
-        🔔<UnreadBadge count={count} />
+        <Icon e="🔔" /><UnreadBadge count={count} />
       </Link>
     </>
   );

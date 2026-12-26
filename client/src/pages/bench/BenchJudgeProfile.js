@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, DISCLAIMER, BenchAvatar, TierBadge, JudgeName, benchFetch } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 function DiscStrip() {
   return (
     <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
-      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>⚖ {DISCLAIMER}</p>
+      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}><Icon e="⚖" /> {DISCLAIMER}</p>
     </div>
   );
 }
@@ -38,7 +39,7 @@ export default function BenchJudgeProfile() {
       <div style={{ fontFamily: "'Jost',sans-serif", background: C.ink, color: C.parchment, minHeight: '100vh' }}>
         <BenchNav />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', flexDirection: 'column', gap: 16 }}>
-          <div style={{ fontSize: 40 }}>⚖️</div>
+          <div style={{ fontSize: 40 }}><Icon e="⚖" /></div>
           <div style={{ color: C.gray }}>Judge not found or unavailable.</div>
           <button onClick={() => navigate('/bench/directory')} style={{ background: C.gold, color: C.ink, border: 'none', borderRadius: 3, padding: '10px 24px', fontWeight: 600, cursor: 'pointer', fontFamily: "'Jost',sans-serif" }}>Back to Directory</button>
         </div>
@@ -91,7 +92,7 @@ export default function BenchJudgeProfile() {
                 ['⚖', 'Notable areas', judge.notable_areas],
               ].map(([ic, l, v]) => (
                 <div key={l} style={{ background: C.charcoalMid, borderRadius: 3, padding: 13 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 4 }}>{ic} {l}</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 4 }}>{withIcon(ic)} {l}</div>
                   <div style={{ fontSize: 12, color: C.parchment, lineHeight: 1.5 }}>{v}</div>
                 </div>
               ))}
@@ -104,7 +105,7 @@ export default function BenchJudgeProfile() {
             <p style={{ fontSize: 13, color: C.gray, marginBottom: 18 }}>All services follow the same two-step process: intake call first, then the judge session.</p>
             {SERVICES.map(s => (
               <div key={s.id} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', padding: '14px 0', borderBottom: `1px solid ${C.border}` }}>
-                <span style={{ fontSize: 22, flexShrink: 0 }}>{s.icon}</span>
+                <span style={{ fontSize: 22, flexShrink: 0 }}>{withIcon(s.icon)}</span>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: C.parchment, marginBottom: 3 }}>
                     {s.name} <span style={{ fontSize: 11, color: C.gray, fontWeight: 400 }}>· {s.dur}</span>
@@ -132,7 +133,7 @@ export default function BenchJudgeProfile() {
           {/* Conduct note */}
           <div style={{ background: 'rgba(196,152,42,.05)', border: `1px solid ${C.borderGold}`, borderRadius: 4, padding: 20 }}>
             <div style={{ display: 'flex', gap: 11, alignItems: 'flex-start' }}>
-              <span style={{ fontSize: 20 }}>🙏</span>
+              <span style={{ fontSize: 20 }}><Icon e="🙏" /></span>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: C.gold, marginBottom: 5 }}>Conduct &amp; Etiquette</div>
                 <div style={{ fontSize: 13, color: C.grayLight, lineHeight: 1.7, fontFamily: "'EB Garamond',serif" }}>

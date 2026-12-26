@@ -4,6 +4,8 @@ import { api } from '../../utils/api';
 import { API_BASE } from '../bench/benchConstants';
 import { BenchAvatar, JoinCallLink } from '../bench/benchConstants';
 import JudgeAdminForm from '../../components/bench/JudgeAdminForm';
+import Icon, { withIcon } from '../../components/Icon';
+import bringIntoView from '../../utils/bringIntoView';
 
 const TIERS = {
   hc:       { badge: 'High Court',    color: '#C4982A' },
@@ -46,7 +48,7 @@ function fmt(dateStr) {
 
 function StatCard({ label, value, sub }) {
   return (
-    <div style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: 8, padding: '18px 22px' }}>
+    <div className="sheet" style={{ background: 'white', padding: '18px 22px' }}>
       <div style={{ fontSize: 13, color: '#64748B', marginBottom: 4 }}>{label}</div>
       <div style={{ fontSize: 28, fontWeight: 700, color: '#1C2A40' }}>{value}</div>
       {sub && <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>{sub}</div>}
@@ -162,7 +164,7 @@ export default function CRMBench() {
       </div>
 
       {error && (
-        <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '12px 16px', marginBottom: 20, color: '#DC2626', fontSize: 13 }}>{error}</div>
+        <div ref={bringIntoView} role="alert" style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: 8, padding: '12px 16px', marginBottom: 20, color: '#DC2626', fontSize: 13 }}>{error}</div>
       )}
       {success && (
         <div style={{ background: '#E7F3EC', border: '1px solid #2F8F5B', borderRadius: 8, padding: '12px 16px', marginBottom: 20, color: '#1A6640', fontSize: 13 }}>{success}</div>
@@ -186,7 +188,7 @@ export default function CRMBench() {
             padding: '10px 22px', fontSize: 14, fontWeight: 600, cursor: 'pointer', border: 'none',
             background: 'transparent', borderBottom: `2px solid ${activeTab === key ? '#3D6FB0' : 'transparent'}`,
             color: activeTab === key ? '#3D6FB0' : '#64748B', marginBottom: -2, fontFamily: 'inherit',
-          }}>{label}</button>
+          }}>{withIcon(label)}</button>
         ))}
       </div>
 
@@ -217,14 +219,14 @@ export default function CRMBench() {
                 const isEditing = editingId === b.booking_id;
                 const sm = STATUS_COLORS[b.status] || STATUS_COLORS.pending;
                 return (
-                  <div key={b.booking_id} style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: 10, overflow: 'hidden' }}>
+                  <div className="sheet" key={b.booking_id} style={{ background: 'white', overflow: 'hidden' }}>
                     {/* Header row */}
                     <div style={{ padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, borderBottom: '1px solid #F1F5F9' }}>
                       <div style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, color: '#3D6FB0', background: 'rgba(201,168,76,.08)', padding: '3px 8px', borderRadius: 4 }}>{b.booking_ref}</div>
                       <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 3, background: sm.bg, color: sm.color }}>{STATUS_LABELS[b.status] || b.status}</span>
                       <div style={{ flex: 1 }}>
                         <span style={{ fontSize: 14, fontWeight: 600, color: '#1C2A40' }}>{b.guest_name || b.client_name || 'Registered User'}</span>
-                        {b.guest_phone && <span style={{ fontSize: 12, color: '#64748B', marginLeft: 10 }}>📞 {b.guest_phone}</span>}
+                        {b.guest_phone && <span style={{ fontSize: 12, color: '#64748B', marginLeft: 10 }}><Icon e="📞" /> {b.guest_phone}</span>}
                       </div>
                       <JoinCallLink session={b} />
                       <button onClick={() => isEditing ? setEditingId(null) : openEdit(b)} style={{
@@ -324,7 +326,7 @@ export default function CRMBench() {
               const t = TIERS[j.tier] || TIERS.junior;
               const pct = j.total_slots > 0 ? Math.round((j.slots_left / j.total_slots) * 100) : 0;
               return (
-                <div key={j.judge_id} style={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: 10, padding: 20 }}>
+                <div className="sheet" key={j.judge_id} style={{ background: 'white', padding: 20 }}>
                   <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 14 }}>
                     <BenchAvatar judge={j} size={44} />
                     <div style={{ flex: 1 }}>

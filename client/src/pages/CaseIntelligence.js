@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '../components/PublicNavbar';
 import SampleNotice from '../components/SampleNotice';
+import Icon, { withIcon } from '../components/Icon';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F5F5F1', GRAY = '#5E6577';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
@@ -114,17 +115,17 @@ export default function CaseIntelligence() {
         {/* Tab selector */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
           {TABS.map(([id, label]) => (
-            <div key={id} onClick={() => setTab(id)} style={{ padding: '9px 18px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: tab === id ? NAVY : '#fff', color: tab === id ? '#fff' : GRAY, border: `1.5px solid ${tab === id ? NAVY : '#E2E8F0'}`, transition: 'all .15s' }}>{label}</div>
+            <div key={id} onClick={() => setTab(id)} style={{ padding: '9px 18px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: tab === id ? NAVY : '#fff', color: tab === id ? '#fff' : GRAY, border: `1.5px solid ${tab === id ? NAVY : '#E2E8F0'}`, transition: 'all .15s' }}>{withIcon(label)}</div>
           ))}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
           {/* Left panel */}
-          <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '26px' }}>
+          <div className="sheet" style={{ background: '#fff', padding: '26px' }}>
             {tab === 'precedents' && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
-                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#EEF2FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>📜</div>
+                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#EEF2FF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}><Icon e="📜" /></div>
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Example Precedents</div>
                     <div style={{ fontSize: '12px', color: GRAY }}>Sample entries · {area} matters</div>
@@ -133,7 +134,7 @@ export default function CaseIntelligence() {
                 {data.precedents.map((p, i) => (
                   <div key={i} style={{ border: '1px solid #E2E8F0', borderRadius: '10px', padding: '14px', marginBottom: '10px' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: NAVY, marginBottom: '4px' }}>{p.case}</div>
-                    <div style={{ fontSize: '12px', color: GRAY, marginBottom: '6px' }}>📍 {p.court}</div>
+                    <div style={{ fontSize: '12px', color: GRAY, marginBottom: '6px' }}><Icon e="📍" /> {p.court}</div>
                     <div style={{ fontSize: '12px', background: '#DCFCE7', color: '#15803D', borderRadius: '6px', padding: '5px 10px', display: 'inline-block', fontWeight: 600 }}>✓ {p.outcome}</div>
                   </div>
                 ))}
@@ -143,7 +144,7 @@ export default function CaseIntelligence() {
             {tab === 'keypoints' && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
-                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#FFF8E8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>💡</div>
+                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#FFF8E8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}><Icon e="💡" /></div>
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>What Courts Look For</div>
                     <div style={{ fontSize: '12px', color: GRAY }}>Key factors in {area} cases</div>
@@ -160,7 +161,7 @@ export default function CaseIntelligence() {
             {tab === 'crossexam' && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
-                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: `${PURPLE}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>⚖</div>
+                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: `${PURPLE}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}><Icon e="⚖" /></div>
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Suggested Cross-Examination Angles</div>
                     <div style={{ fontSize: '12px', color: GRAY }}>Examples for {area} cases</div>
@@ -177,7 +178,7 @@ export default function CaseIntelligence() {
             {tab === 'patterns' && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
-                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>📊</div>
+                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}><Icon e="📊" /></div>
                   <div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: NAVY }}>Example Court Patterns</div>
                     <div style={{ fontSize: '12px', color: GRAY }}>Illustrative figures</div>
@@ -190,7 +191,7 @@ export default function CaseIntelligence() {
                   ))}
                 </div>
                 <div style={{ background: '#FFF8E8', borderRadius: '8px', padding: '12px' }}>
-                  <p style={{ fontSize: '12px', color: '#92400E', lineHeight: 1.6, margin: 0 }}>⚠ These figures are made up to show the layout. Always discuss your case with your advocate.</p>
+                  <p style={{ fontSize: '12px', color: '#92400E', lineHeight: 1.6, margin: 0 }}><Icon e="⚠" /> These figures are made up to show the layout. Always discuss your case with your advocate.</p>
                 </div>
               </>
             )}
@@ -204,9 +205,9 @@ export default function CaseIntelligence() {
               <button onClick={() => navigate('/case-library')} style={{ padding: '12px 24px', background: GRAD, color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Open Case Library →</button>
             </div>
 
-            <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '20px' }}>
+            <div className="sheet" style={{ background: '#fff', padding: '20px' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: `${PURPLE}15`, border: `1px solid ${PURPLE}40`, borderRadius: '20px', padding: '4px 14px', marginBottom: '10px' }}>
-                <span style={{ color: PURPLE, fontSize: '11px', fontWeight: 700 }}>⚡ BETA</span>
+                <span style={{ color: PURPLE, fontSize: '11px', fontWeight: 700 }}><Icon e="⚡" /> BETA</span>
               </div>
               <p style={{ fontSize: '12px', color: GRAY, lineHeight: 1.7, margin: 0 }}>This page shows sample content only. No AI or live court data is used. All legal strategy decisions must be made by a qualified, enrolled advocate. ClearCase does not provide legal advice.</p>
             </div>

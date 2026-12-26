@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, DISCLAIMER, BenchAvatar, TierBadge, JudgeName, benchFetch } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 function DiscStrip() {
   return (
     <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
-      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>⚖ {DISCLAIMER}</p>
+      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}><Icon e="⚖" /> {DISCLAIMER}</p>
     </div>
   );
 }
@@ -167,7 +168,7 @@ export default function BenchSchedule() {
                 ['📹', 'Your session', 'Video or phone call with the retired judge at the time you choose.'],
               ].map(([icon, title, desc]) => (
                 <div key={title} style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 24, marginBottom: 6 }}>{icon}</div>
+                  <div style={{ fontSize: 24, marginBottom: 6 }}>{withIcon(icon)}</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: C.parchment, marginBottom: 4 }}>{title}</div>
                   <div style={{ fontSize: 11, color: C.gray, lineHeight: 1.55 }}>{desc}</div>
                 </div>
@@ -189,7 +190,7 @@ export default function BenchSchedule() {
               {SERVICES.map(s => (
                 <div key={s.id} onClick={() => setF({ service_type: s.id })}
                   style={{ display: 'flex', gap: 13, alignItems: 'center', padding: 12, borderRadius: 3, cursor: 'pointer', transition: 'all .15s', border: `1.5px solid ${form.service_type === s.id ? C.gold : C.border}`, background: form.service_type === s.id ? 'rgba(196,152,42,.07)' : 'transparent' }}>
-                  <span style={{ fontSize: 20 }}>{s.icon}</span>
+                  <span style={{ fontSize: 20 }}>{withIcon(s.icon)}</span>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: C.parchment }}>{s.name}</div>
                     <div style={{ fontSize: 11, color: C.gray, marginTop: 1 }}>{s.dur}</div>
@@ -224,7 +225,7 @@ export default function BenchSchedule() {
               </div>
               {form.selected_date && (
                 <div style={{ marginTop: 10, padding: 8, background: C.charcoalMid, borderRadius: 2, fontSize: 11, color: C.gray }}>
-                  📅 {fmt(form.selected_date)} selected
+                  <Icon e="📅" /> {fmt(form.selected_date)} selected
                 </div>
               )}
             </div>
@@ -255,7 +256,7 @@ export default function BenchSchedule() {
               {[{ t: 'video', i: '📹', l: 'Video Call' }, { t: 'phone', i: '📞', l: 'Phone Call' }].map(o => (
                 <div key={o.t} onClick={() => setF({ session_format: o.t })}
                   style={{ flex: 1, padding: 14, borderRadius: 2, textAlign: 'center', cursor: 'pointer', transition: 'all .15s', border: `1px solid ${form.session_format === o.t ? C.gold : C.border}`, background: form.session_format === o.t ? 'rgba(196,152,42,.09)' : 'transparent' }}>
-                  <div style={{ fontSize: 22, marginBottom: 5 }}>{o.i}</div>
+                  <div style={{ fontSize: 22, marginBottom: 5 }}>{withIcon(o.i)}</div>
                   <div style={{ fontSize: 13, fontWeight: 600, color: form.session_format === o.t ? C.gold : C.grayLight }}>{o.l}</div>
                 </div>
               ))}

@@ -4,6 +4,7 @@ import { homeFor, CRM_PAGE_ROLES } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
 import { useUnread } from '../context/UnreadContext';
 import { UnreadBadge } from './NavIcons';
+import { withIcon } from './Icon';
 
 export default function BottomNav() {
   const location = useLocation();
@@ -53,15 +54,19 @@ export default function BottomNav() {
   }
 
   return (
+    <>
+    {/* The bar is fixed; this keeps its height free at the end of every page */}
+    <div className="bottom-nav-space" aria-hidden="true" />
     <div className="bottom-nav">
       {NAV_ITEMS.map(item => (
         <Link key={item.path} to={item.path}
           className={(item.path === '/crm' ? location.pathname === '/crm' : location.pathname.startsWith(item.path)) ? 'active' : ''}
           style={{ textDecoration: 'none' }}>
-          <span style={{ position: 'relative' }}>{item.icon}{item.path === '/chat' && <UnreadBadge count={messages} />}</span>
+          <span style={{ position: 'relative' }}>{withIcon(item.icon)}{item.path === '/chat' && <UnreadBadge count={messages} />}</span>
           {item.label}
         </Link>
       ))}
     </div>
+    </>
   );
 }

@@ -71,7 +71,7 @@ module.exports = function (sql) {
     const all = (await Promise.all([consultations(), benchSessions(), hearings()])).flat().filter(r => r.user_id);
     let sent = 0;
     for (const { item, date, user_id, ...content } of all) {
-      if (await notify(sql, user_id, { ...content, once: `reminder:${item}:${date}:${user_id}` })) {
+      if (await notify(sql, user_id, { ...content, wait: true, once: `reminder:${item}:${date}:${user_id}` })) {
         sent += 1;
         await pause();
       }

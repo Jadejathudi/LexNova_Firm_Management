@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../utils/api';
 import { formatMessageTime } from '../utils/useChat';
 import { useUnread } from '../context/UnreadContext';
+import { withIcon } from '../components/Icon';
 
-const ICONS = { message: '💬', consultation: '📅', bench: '🏛', hearing: '⚖️', case: '📁', invoice: '💰', alert: '⚠️' };
+const ICONS = { message: '💬', consultation: '📅', bench: '🏛', hearing: '⚖️', case: '📁', invoice: '💰', alert: '⚠️', account: '👤' };
 
 export default function Notifications() {
   const navigate = useNavigate();
@@ -57,7 +58,7 @@ export default function Notifications() {
       {items?.map(n => (
         <div key={n.notification_id} className={`notif-item${n.is_read ? '' : ' unread'}`}>
           <button className="notif-open" onClick={() => open(n)}>
-            <span className="notif-icon" aria-hidden="true">{ICONS[n.type] || '🔔'}</span>
+            <span className="notif-icon" aria-hidden="true">{withIcon(ICONS[n.type] || '🔔')}</span>
             <span className="notif-text">
               <strong>{n.title}</strong>
               <span>{n.message}</span>

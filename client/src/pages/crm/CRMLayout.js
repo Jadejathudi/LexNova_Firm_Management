@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { withIcon } from '../../components/Icon';
 
 const NAV_ITEMS = [
   { path: '/crm', label: '📊 Home', roles: ['managing_partner', 'advisor', 'billing', 'reception'] },
@@ -29,7 +30,7 @@ export default function CRMLayout() {
         {visibleNav.map(item => (
           <Link key={item.path} to={item.path}
             className={isActive(item.path) ? 'active' : ''}>
-            {item.label}
+            {withIcon(item.label)}
           </Link>
         ))}
       </div>

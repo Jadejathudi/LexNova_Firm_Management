@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, JudgeName, BenchAvatar, JoinCallLink } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
@@ -285,7 +286,7 @@ export default function JudgeDashboard() {
 
         {sessions.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 40px' }}>
-            <div style={{ fontSize: 48, marginBottom: 20 }}>📅</div>
+            <div style={{ fontSize: 48, marginBottom: 20 }}><Icon e="📅" /></div>
             <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 24, fontWeight: 600, color: C.parchment, marginBottom: 10 }}>No sessions</h3>
             <p style={{ color: C.gray, fontSize: 14 }}>No sessions match the selected filter.</p>
           </div>
@@ -324,7 +325,7 @@ export default function JudgeDashboard() {
                       </div>
                       <div style={{ background: C.charcoalMid, borderRadius: 3, padding: '8px 12px' }}>
                         <div style={{ fontSize: 10, color: C.gray, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Service</div>
-                        <div style={{ fontSize: 12, color: C.parchment }}>{service.icon} {service.name}</div>
+                        <div style={{ fontSize: 12, color: C.parchment }}>{withIcon(service.icon)} {service.name}</div>
                       </div>
                       <div style={{ background: C.charcoalMid, borderRadius: 3, padding: '8px 12px' }}>
                         <div style={{ fontSize: 10, color: C.gray, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Date</div>
@@ -332,7 +333,7 @@ export default function JudgeDashboard() {
                       </div>
                       <div style={{ background: C.charcoalMid, borderRadius: 3, padding: '8px 12px' }}>
                         <div style={{ fontSize: 10, color: C.gray, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Format</div>
-                        <div style={{ fontSize: 12, color: C.parchment }}>{s.session_format === 'video' ? '📹 Video' : '📞 Phone'}</div>
+                        <div style={{ fontSize: 12, color: C.parchment }}>{withIcon(s.session_format === 'video' ? '📹 Video' : '📞 Phone')}</div>
                       </div>
                     </div>
 
@@ -384,7 +385,7 @@ export default function JudgeDashboard() {
                             fontFamily: "'Jost',sans-serif", textDecoration: 'none', display: 'inline-block',
                           }}
                         >
-                          📁 {s.matter_ref || 'Matter'}
+                          <Icon e="📁" /> {s.matter_ref || 'Matter'}
                         </Link>
                       )}
                     </div>
@@ -393,11 +394,11 @@ export default function JudgeDashboard() {
                   {/* ── Notes panel ── */}
                   {isNotesOpen && (
                     <div style={{ borderTop: `1px solid ${C.border}`, padding: '20px 22px', background: 'rgba(196,152,42,.04)' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}>🔍 Judge Notes</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}><Icon e="🔍" /> Judge Notes</div>
 
                       {s.intake_notes && (
                         <div style={{ background: 'rgba(196,152,42,.08)', border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: '10px 14px', marginBottom: 14 }}>
-                          <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>📋 Intake Notes (from ClearCase team)</div>
+                          <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}><Icon e="📋" /> Intake Notes (from ClearCase team)</div>
                           <div style={{ fontSize: 13, color: C.grayLight, lineHeight: 1.6, fontFamily: "'EB Garamond',serif", whiteSpace: 'pre-wrap' }}>{s.intake_notes}</div>
                         </div>
                       )}
@@ -461,7 +462,7 @@ export default function JudgeDashboard() {
                   {/* ── Case Details panel ── */}
                   {isCaseOpen && (
                     <div style={{ borderTop: `1px solid ${C.border}`, padding: '20px 22px', background: 'rgba(167,139,250,.04)' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}>📁 Case Details</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}><Icon e="📁" /> Case Details</div>
 
                       {loadingCase[s.booking_id] ? (
                         <div style={{ color: C.gray, fontSize: 13, padding: '12px 0' }}>Loading case details…</div>

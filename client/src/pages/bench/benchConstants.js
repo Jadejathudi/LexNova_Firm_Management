@@ -1,3 +1,4 @@
+import Icon, { withIcon } from '../../components/Icon';
 // Shared constants and helpers for all Bench pages
 export const TIERS = {
   hc:       { label: 'Retired High Court Judge',    color: '#C4982A', bg: 'rgba(196,152,42,.1)',   border: 'rgba(196,152,42,.3)',   badge: 'High Court',    rank: 1 },
@@ -54,7 +55,7 @@ export function JoinCallLink({ session }) {
   return (
     <a href={`/call/bench/${session.booking_id}`} target="_blank" rel="noreferrer"
       style={{ background: C.gold, color: C.ink, borderRadius: 3, padding: '8px 14px', fontSize: 12, fontWeight: 700, textDecoration: 'none', fontFamily: "'Jost',sans-serif", display: 'inline-block' }}>
-      📹 Join Video Call
+      <Icon e="📹" /> Join Video Call
     </a>
   );
 }
@@ -87,7 +88,7 @@ export function BenchAvatar({ judge, size = 64 }) {
         background: t.color, width: 18, height: 18, borderRadius: '50%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: 10, border: `2px solid ${C.charcoal}`,
-      }}>⚖</div>
+      }}><Icon e="⚖" /></div>
     </div>
   );
 }
@@ -128,7 +129,7 @@ export function SlotBar({ left, total }) {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', color: full ? C.gray : scarce ? '#FCA5A5' : C.gold }}>
-          {full ? 'Fully Booked This Month' : scarce ? `⚡ ${left} session${left !== 1 ? 's' : ''} left` : `${left} of ${total} sessions available`}
+          {withIcon(full ? 'Fully Booked This Month' : scarce ? `⚡ ${left} session${left !== 1 ? 's' : ''} left` : `${left} of ${total} sessions available`)}
         </span>
       </div>
       <div style={{ height: 3, background: 'rgba(255,255,255,.06)', borderRadius: 2, overflow: 'hidden' }}>

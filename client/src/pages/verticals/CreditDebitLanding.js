@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
 import PublicNavbar from '../../components/PublicNavbar';
+import Icon from '../../components/Icon';
 
 const NAVY = '#1C2A40', BG = '#F5F5F1', TEAL = '#2E8E86';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
@@ -49,7 +50,7 @@ export default function CreditDebitLanding() {
 
         {/* Hero */}
         <div style={{ background: '#121C2C', color: '#fff', padding: '72px 40px 60px', textAlign: 'center' }}>
-          <div style={{ fontSize: 56, marginBottom: 16 }}>💳</div>
+          <div style={{ fontSize: 56, marginBottom: 16 }}><Icon e="💳" /></div>
           <h1 style={{ fontSize: 42, fontFamily: "'Space Grotesk', sans-serif", margin: '0 0 16px', fontWeight: 700 }}>Cheque bounced or loan defaulted? Recover what's owed.</h1>
           <p style={{ fontSize: 18, color: 'rgba(255,255,255,.8)', maxWidth: 540, margin: '0 auto 32px', lineHeight: 1.6 }}>
             Advocates experienced in Section 138 NI Act, payment defaults, and civil recovery proceedings.
@@ -65,10 +66,9 @@ export default function CreditDebitLanding() {
         <div style={{ maxWidth: 960, margin: '0 auto', padding: '60px 24px 40px' }}>
           <h2 style={{ color: NAVY, textAlign: 'center', fontSize: 26, marginBottom: 8 }}>Loan recovery matters we handle</h2>
           <p style={{ color: '#64748B', textAlign: 'center', marginBottom: 36 }}>Dishonoured cheques, payment defaults, and recovery — under NI Act, CPC, and IPC</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '4px 36px' }}>
             {MATTERS.map((m, i) => (
-              <div key={i} style={{ background: '#fff', borderRadius: 12, padding: '16px 20px', border: '1px solid #E2E8F0',
-                display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div key={i} className="tick-row">
                 <span style={{ width: 28, height: 28, borderRadius: '50%', background: TEAL + '20', color: TEAL,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>✓</span>
                 <span style={{ color: '#334155', fontSize: 14, fontWeight: 500 }}>{m}</span>
@@ -81,7 +81,7 @@ export default function CreditDebitLanding() {
         <div style={{ background: '#fff', padding: '50px 24px' }}>
           <div style={{ maxWidth: 860, margin: '0 auto' }}>
             <h2 style={{ color: NAVY, textAlign: 'center', fontSize: 26, marginBottom: 36 }}>How it works</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 20 }}>
+            <div className="steps" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 20 }}>
               {JOURNEY.map((j, i) => (
                 <div key={i} style={{ textAlign: 'center', padding: '20px 16px' }}>
                   <div style={{ width: 48, height: 48, borderRadius: '50%', background: GRAD, color: '#fff',
@@ -102,7 +102,7 @@ export default function CreditDebitLanding() {
             <p style={{ color: '#64748B', textAlign: 'center', marginBottom: 32 }}>Verified recovery & banking law specialists on ClearCase</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
               {advocates.slice(0, 3).map(a => (
-                <div key={a.advocate_id} style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', padding: '20px', cursor: 'pointer' }}
+                <div className="sheet sheet-go" key={a.advocate_id} style={{ background: '#fff', padding: '20px', cursor: 'pointer' }}
                   onClick={() => navigate(`/advocates/${a.advocate_id}`)}>
                   <div style={{ fontWeight: 700, color: NAVY, fontSize: 15, marginBottom: 4 }}>{a.full_name || a.name}</div>
                   <div style={{ fontSize: 12, color: '#64748B', marginBottom: 8 }}>{a.city}, {a.state} · {a.experience_years}y exp</div>
@@ -119,7 +119,7 @@ export default function CreditDebitLanding() {
           <p style={{ color: '#64748B', textAlign: 'center', marginBottom: 30, fontSize: 14 }}>
             Takes 2 minutes. A recovery advocate will be matched to you.
           </p>
-          <form onSubmit={handleSubmit} style={{ background: '#fff', borderRadius: 14, border: '1px solid #E2E8F0', padding: '28px 28px' }}>
+          <form className="sheet" onSubmit={handleSubmit} style={{ background: '#fff', padding: '28px 28px' }}>
             <div style={{ marginBottom: 14 }}>
               <label style={{ display: 'block', fontSize: 13, color: '#64748B', fontWeight: 600, marginBottom: 5 }}>Your Full Name</label>
               <input type="text" value={form.full_name} required onChange={e => setForm(p => ({ ...p, full_name: e.target.value }))}

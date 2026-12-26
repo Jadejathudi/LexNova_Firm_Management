@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { StatTile, Skeleton, Section, QuickAction, greeting, ROLE_LABELS } from '../../components/ui';
+import Icon from '../../components/Icon';
 
 const firstName = (name = '') => name.replace(/^(Sri\.|Shri\.|Smt\.|Dr\.|Adv\.)\s*/i, '').split(' ')[0];
 
@@ -89,10 +90,10 @@ export default function CRMDashboard() {
       {/* Matters needing attention */}
       {data.stale_matters.length > 0 && (
         <div className="card" style={{ marginTop: 20 }}>
-          <div className="card-header">⚠️ Matters Needing Attention</div>
+          <div className="card-header"><Icon e="⚠" /> Matters Needing Attention</div>
           {data.stale_matters.map(m => (
             <div key={m.matter_id} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>⚠ #{m.matter_number} — {m.title}</span>
+              <span><Icon e="⚠" /> #{m.matter_number} — {m.title}</span>
               <span className={`badge badge-${m.status === 'active' ? 'active' : 'pending'}`}>{m.status}</span>
             </div>
           ))}

@@ -49,10 +49,10 @@ module.exports = function (sql) {
 
   // POST /api/invoices
   router.post('/', authenticateToken, requireRole('managing_partner', 'billing'), async (req, res) => {
-    const { matter_id, client_id, amount_base, billing_type, due_date } = req.body;
+    const { matter_id, amount_base, billing_type, due_date } = req.body;
 
-    if (!matter_id || !client_id || !amount_base || !due_date) {
-      return res.status(400).json({ error: 'matter_id, client_id, amount_base, and due_date are required' });
+    if (!matter_id || !amount_base || !due_date) {
+      return res.status(400).json({ error: 'matter_id, amount_base, and due_date are required' });
     }
 
     // JSON may carry the amount as a string; "1000" + 180 would become "1000180"
@@ -73,7 +73,8 @@ module.exports = function (sql) {
     try {
       const caseRows = await sql`SELECT client_id FROM cases WHERE matter_id = ${matter_id}`;
       if (caseRows.length === 0) return res.status(404).json({ error: 'Case not found' });
-      if (caseRows[0].client_id !== client_id) return res.status(400).json({ error: 'client_id does not match the case' });
+      const { client_id } = caseRows[0];
+      if (req.body.client_id && req.body.client_id !== client_id) return res.status(400).json({ error: 'client_id does not match the case' });
 
       const invoice_number = await insertWithNumber(sql, 'invoice', (number) => sql`
         INSERT INTO invoices (invoice_id, matter_id, client_id, invoice_number, amount_base, gst_amount, total_amount, billing_type, status, due_date)
@@ -107,7 +108,7 @@ module.exports = function (sql) {
         const invoice = rows[0];
         const clientRows = await sql`SELECT * FROM clients WHERE client_id = ${invoice.client_id}`;
         const client = clientRows[0];
-        await notify(sql, client?.user_id, { title: 'Invoice Generated', message: `Invoice ${invoice.invoice_number} for ₹${invoice.total_amount} is ready.`, type: 'invoice', path: '/dashboard' });
+        await notify(sql, client?.user_id, { title: 'Invoice Generated', message: `Invoice ${invoice.invoice_number} for ₹${invoice.total_amount} is ready.`, type: 'invoice', path: `/pay/${invoice.invoice_id}`, button: 'View invoice' });
       }
 
       res.json({ message: 'Invoice status updated' });

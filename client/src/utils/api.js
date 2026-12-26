@@ -128,6 +128,15 @@ export const api = {
   createInvoice: (data) => apiFetch('/invoices', { method: 'POST', body: JSON.stringify(data) }),
   updateInvoiceStatus: (id, status) => apiFetch(`/invoices/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
+  // UPI payments
+  getPaymentSettings: () => apiFetch('/payments/settings'),
+  savePaymentSettings: (data) => apiFetch('/payments/settings', { method: 'PUT', body: JSON.stringify(data) }),
+  getMyPayments: () => apiFetch('/payments/mine'),
+  getInvoiceToPay: (id) => apiFetch(`/payments/invoice/${id}`),
+  submitPayment: (id, utr) => apiFetch(`/payments/invoice/${id}`, { method: 'POST', body: JSON.stringify({ utr }) }),
+  getPayments: () => apiFetch('/payments'),
+  reviewPayment: (id, data) => apiFetch(`/payments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+
   // Clients
   getClients: () => apiFetch('/clients'),
   getClient: (id) => apiFetch(`/clients/${id}`),

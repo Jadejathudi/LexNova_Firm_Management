@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../utils/api';
 import PublicNavbar from '../components/PublicNavbar';
+import Icon from '../components/Icon';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F5F5F1', GRAY = '#5E6577', WHITE = '#FFFFFF';
 const GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
@@ -43,7 +44,7 @@ function AdvocateCard({ advocate, onViewProfile, onBook }) {
   const enrolledYear = barNo.match(/\/(\d{4})\//)?.[1] || (currentYear - yrs);
 
   return (
-    <div style={{ background: WHITE, borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 10px rgba(0,0,0,.05)', padding: '22px', display: 'flex', flexDirection: 'column' }}>
+    <div className="sheet" style={{ background: WHITE, padding: '22px', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', gap: '13px', alignItems: 'flex-start', marginBottom: '14px' }}>
         {advocate.profile_photo
           ? <img src={advocate.profile_photo} alt={name} style={{ width: '50px', height: '50px', borderRadius: '25px', objectFit: 'cover', flexShrink: 0, border: '2px solid #E2E8F0' }} />
@@ -62,7 +63,7 @@ function AdvocateCard({ advocate, onViewProfile, onBook }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '14px' }}>
         {specs.slice(0, 4).map(s => <SpecBadge key={s} spec={s} />)}
       </div>
-      <div style={{ fontSize: '12px', color: GRAY, marginBottom: '14px' }}>🗣 {langs.join(' · ') || 'English'}</div>
+      <div style={{ fontSize: '12px', color: GRAY, marginBottom: '14px' }}><Icon e="🗣" /> {langs.join(' · ') || 'English'}</div>
       <div style={{ marginTop: 'auto', display: 'flex', gap: '8px' }}>
         <button onClick={() => onViewProfile(advocate)} style={{ flex: 1, padding: '9px 8px', fontSize: '13px', background: 'transparent', border: `1.5px solid ${NAVY}`, borderRadius: '9px', color: NAVY, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>View Profile</button>
         <button onClick={() => onBook(advocate)} style={{ flex: 1, padding: '9px 8px', fontSize: '13px', background: GRAD, border: 'none', borderRadius: '9px', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Schedule Appointment</button>
@@ -119,7 +120,7 @@ export default function AdvocatesList() {
 
             {/* Area pills */}
             {['all', ...allSpecs].map(area => (
-              <div key={area} onClick={() => setSpecFilter(area)} style={{ background: specFilter === area ? GOLD : 'rgba(255,255,255,.1)', color: specFilter === area ? NAVY : '#fff', borderRadius: '20px', padding: '8px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .15s' }}>
+              <div key={area} onClick={() => setSpecFilter(area)} style={{ background: specFilter === area ? GOLD : 'rgba(255,255,255,.1)', color: '#fff', borderRadius: '20px', padding: '8px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .15s' }}>
                 {area === 'all' ? 'All Areas' : area}
               </div>
             ))}
@@ -143,7 +144,7 @@ export default function AdvocatesList() {
 
           {loading ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '20px' }}>
-              {[1, 2, 3].map(i => <div key={i} style={{ background: WHITE, borderRadius: '16px', border: '1px solid #E2E8F0', padding: '22px', minHeight: '280px' }} />)}
+              {[1, 2, 3].map(i => <div className="sheet" key={i} style={{ background: WHITE, padding: '22px', minHeight: '280px' }} />)}
             </div>
           ) : advocates.length > 0 ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '20px' }}>

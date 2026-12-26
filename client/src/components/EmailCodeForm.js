@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../utils/api';
+import CodeBoxes, { EMPTY_CODE } from './CodeBoxes';
 
 const RESEND_SECONDS = 60;
 
@@ -7,7 +8,8 @@ const RESEND_SECONDS = 60;
 // pending: { code_id, email, delivery } from the server; onSubmit(code) may throw to show an error;
 // children: extra fields shown under the code.
 export default function EmailCodeForm({ pending, setPending, onSubmit, submitLabel, backLabel, sentNote, children }) {
-  const [code, setCode] = useState('');
+  const [digits, setDigits] = useState(EMPTY_CODE);
+  const code = digits.join('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,7 +41,7 @@ export default function EmailCodeForm({ pending, setPending, onSubmit, submitLab
 
   const handleResend = () => run(async () => {
     setPending(await api.resendCode(pending.code_id));
-    setCode('');
+    setDigits(EMPTY_CODE);
     setWait(RESEND_SECONDS);
     setNotice('A new code is on its way. The old one no longer works.');
   });
@@ -57,9 +59,8 @@ export default function EmailCodeForm({ pending, setPending, onSubmit, submitLab
       {notice && <p role="status" style={{ fontSize: 13, color: '#2E8E86', textAlign: 'center', marginBottom: 12 }}>{notice}</p>}
       <form onSubmit={handleSubmit}>
         <div className="form-group">
-          <label htmlFor="email-code">Verification code</label>
-          <input id="email-code" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" autoFocus
-            value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} required />
+          <label id="email-code-label" htmlFor="email-code">Verification code</label>
+          <CodeBoxes id="email-code" labelledBy="email-code-label" digits={digits} onChange={setDigits} />
         </div>
         {children}
         <button className="btn btn-primary btn-full" type="submit" disabled={busy || code.length !== 6}>

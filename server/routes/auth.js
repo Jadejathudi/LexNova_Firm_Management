@@ -4,7 +4,8 @@ const { v4: uuidv4 } = require('uuid');
 const { authenticateToken, generateToken } = require('../middleware/auth');
 const createCodes = require('../lib/codes');
 const createLimits = require('../lib/limits');
-const { sendPasswordChanged } = require('../lib/notify');
+const { looksValid } = require('../lib/email');
+const { notifyWelcome, notifyPasswordChanged } = require('../lib/notify');
 
 // Types the consultations table accepts
 const GUEST_MATTER_TYPES = ['criminal', 'civil', 'corporate', 'family', 'real_estate', 'other'];
@@ -66,11 +67,11 @@ module.exports = function (sql) {
     if (!full_name || !email || !phone || !password) {
       return res.status(400).json({ error: 'All fields are required' });
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ error: 'Enter a valid email address' });
-    }
     if (password.length < 6) {
       return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+    if (!(await looksValid(email))) {
+      return res.status(400).json({ error: createCodes.INVALID_EMAIL });
     }
 
     try {
@@ -103,6 +104,7 @@ module.exports = function (sql) {
         sql`INSERT INTO clients (client_id, user_id, full_name, email, phone, client_type) VALUES (${uuidv4()}, ${user_id}, ${full_name}, ${email}, ${phone}, 'individual')`,
         sql`DELETE FROM email_codes WHERE code_id = ${code_id}`,
       ]);
+      await notifyWelcome(sql, user_id, full_name);
       const token = generateToken({ user_id, email, role: 'client', full_name, password_hash });
       res.status(201).json({ user_id, token, role: 'client', full_name, email });
     } catch (err) { sendCodeError(res, err); }
@@ -112,7 +114,7 @@ module.exports = function (sql) {
   // whether or not the email has an account.
   router.post('/password/forgot', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
+    if (!(await looksValid(email))) return res.status(400).json({ error: createCodes.INVALID_EMAIL });
     try {
       await limits.beforeCode(req.ip);
       const [user] = await sql`SELECT user_id FROM users WHERE LOWER(email) = ${email} AND is_active = 1 LIMIT 1`;
@@ -134,7 +136,7 @@ module.exports = function (sql) {
         sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, resource_id, ip_address) VALUES (${uuidv4()}, ${user_id}, 'RESET_PASSWORD', 'user', ${user_id}, ${req.ip})`,
       ]);
       await limits.afterLogin(email, req.ip); // someone locked out can get back in this way
-      await sendPasswordChanged(email);
+      await notifyPasswordChanged(sql, user_id);
       res.json({ message: 'Password updated' });
     } catch (err) { sendCodeError(res, err); }
   });

@@ -176,6 +176,14 @@ After setup, the following test accounts are available:
 - `GET /api/reminders/run` - Email everyone who has something booked tomorrow. Vercel Cron calls it daily (`server/vercel.json`) and needs `CRON_SECRET`
 - `POST /api/auth/logout` - User logout
 
+### UPI Payment Endpoints
+Clients pay the firm's own UPI ID, number or QR code, then enter the reference number. Staff confirm it by hand. Run `npm run migrate:upi-payments` once per database first.
+
+- `GET`, `PUT /api/payments/settings` - The firm's UPI details (managing partner)
+- `GET`, `POST /api/payments/invoice/:id` - Invoice and UPI details; report a payment (client)
+- `GET /api/payments/mine` - Payment status of the client's invoices
+- `GET /api/payments`, `PATCH /api/payments/:id` - Reported payments; mark received or not received (managing partner, billing)
+
 ### Client Endpoints
 - `GET /api/matters` - Get user's matters
 - `GET /api/matters/:id` - Get specific matter details

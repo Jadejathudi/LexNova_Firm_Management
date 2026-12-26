@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, BenchAvatar, JudgeName, JoinCallLink, benchFetch } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 const STATUS_META = {
   pending:            { label: 'Awaiting Intake Call', color: C.gold,    bg: 'rgba(196,152,42,.1)'  },
@@ -109,7 +110,7 @@ export default function BenchMySessions() {
         )}
         {!loading && !error && sessions.length === 0 && (
           <div style={{ textAlign: 'center', padding: '80px 40px' }}>
-            <div style={{ fontSize: 48, marginBottom: 20 }}>⚖️</div>
+            <div style={{ fontSize: 48, marginBottom: 20 }}><Icon e="⚖" /></div>
             <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 24, fontWeight: 600, color: C.parchment, marginBottom: 10 }}>No sessions yet</h3>
             <p style={{ color: C.gray, fontSize: 14, marginBottom: 28 }}>You haven't booked a session with any judge on The Bench.</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -150,7 +151,7 @@ export default function BenchMySessions() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginBottom: 14 }}>
                     {[
                       ['Booking Ref', s.booking_ref],
-                      ['Service', `${service.icon} ${service.name}`],
+                      ['Service', `${withIcon(service.icon)} ${service.name}`],
                       ['Format', s.session_format === 'video' ? '📹 Video' : '📞 Phone'],
                       ['Preferred Date', fmt(s.preferred_date)],
                       ['Preferred Time', s.preferred_slot],
@@ -158,7 +159,7 @@ export default function BenchMySessions() {
                     ].map(([label, value]) => (
                       <div key={label} style={{ background: C.charcoalMid, borderRadius: 3, padding: '10px 13px' }}>
                         <div style={{ fontSize: 10, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 3 }}>{label}</div>
-                        <div style={{ fontSize: 12, color: C.parchment }}>{value}</div>
+                        <div style={{ fontSize: 12, color: C.parchment }}>{withIcon(value)}</div>
                       </div>
                     ))}
                   </div>
@@ -179,21 +180,21 @@ export default function BenchMySessions() {
 
                   {s.status === 'completed' && s.case_summary && (
                     <div style={{ background: C.charcoalMid, border: `1px solid ${C.border}`, borderRadius: 3, padding: '10px 14px', marginBottom: 10 }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4 }}>📋 Case Summary</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4 }}><Icon e="📋" /> Case Summary</div>
                       <div style={{ fontSize: 13, color: C.grayLight, lineHeight: 1.65, fontFamily: "'EB Garamond',serif" }}>{s.case_summary}</div>
                     </div>
                   )}
 
                   {s.status === 'completed' && s.judge_notes && (
                     <div style={{ background: 'rgba(212,212,16,.06)', border: '1px solid rgba(212,212,16,.3)', borderRadius: 3, padding: '10px 14px', marginBottom: 10 }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: '#D4D410', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4 }}>🔍 Judge's Observations</div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: '#D4D410', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 4 }}><Icon e="🔍" /> Judge's Observations</div>
                       <div style={{ fontSize: 13, color: C.grayLight, lineHeight: 1.65, fontFamily: "'EB Garamond',serif" }}>{s.judge_notes}</div>
                     </div>
                   )}
 
                   {/* Client notes section */}
                   <div style={{ background: 'rgba(52,211,153,.06)', border: '1px solid rgba(52,211,153,.3)', borderRadius: 3, padding: '10px 14px', marginBottom: 10 }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: '#34D399', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>📝 Your Notes</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: '#34D399', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}><Icon e="📝" /> Your Notes</div>
                     <textarea
                       value={clientNotes[s.booking_id] || ''}
                       onChange={e => setClientNotes(prev => ({ ...prev, [s.booking_id]: e.target.value }))}
@@ -249,7 +250,7 @@ export default function BenchMySessions() {
                           textDecoration: 'none', fontFamily: "'Jost',sans-serif", display: 'inline-block',
                         }}
                       >
-                        📁 {s.matter_ref || 'View Matter Record'}
+                        <Icon e="📁" /> {s.matter_ref || 'View Matter Record'}
                       </Link>
                     )}
                     {s.status === 'completed' && (

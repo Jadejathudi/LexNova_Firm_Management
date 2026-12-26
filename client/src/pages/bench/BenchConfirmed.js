@@ -3,6 +3,7 @@ import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, BenchAvatar, JudgeName, benchFetch } from './benchConstants';
 import { useAuth } from '../../context/AuthContext';
+import Icon, { withIcon } from '../../components/Icon';
 
 function fmt(dateStr) {
   if (!dateStr) return '';
@@ -74,7 +75,7 @@ export default function BenchConfirmed() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[
-              ['Service', `${service.icon} ${service.name}`],
+              ['Service', `${withIcon(service.icon)} ${service.name}`],
               ['Duration', service.dur],
               ['Preferred Date', fmt(booking.preferred_date)],
               ['Preferred Time', booking.preferred_slot],
@@ -83,7 +84,7 @@ export default function BenchConfirmed() {
             ].map(([label, value]) => (
               <div key={label} style={{ background: C.charcoalMid, borderRadius: 3, padding: '10px 13px' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.1em', marginBottom: 3 }}>{label}</div>
-                <div style={{ fontSize: 13, color: C.parchment }}>{value}</div>
+                <div style={{ fontSize: 13, color: C.parchment }}>{withIcon(value)}</div>
               </div>
             ))}
           </div>
@@ -111,7 +112,7 @@ export default function BenchConfirmed() {
         {/* Important note */}
         <div style={{ background: 'rgba(196,152,42,.06)', border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: 14, marginBottom: 28 }}>
           <p style={{ fontSize: 13, color: C.gold, lineHeight: 1.6 }}>
-            ⚖ Important: Address the judge as "Your Honour" or "Sir / Ma'am" throughout the session. The judge has read your case brief — begin with a brief summary, not a full re-narration.
+            <Icon e="⚖" /> Important: Address the judge as "Your Honour" or "Sir / Ma'am" throughout the session. The judge has read your case brief — begin with a brief summary, not a full re-narration.
           </p>
         </div>
 
@@ -124,7 +125,7 @@ export default function BenchConfirmed() {
             </button>
             <button onClick={() => navigate('/matters')}
               style={{ width: '100%', background: 'rgba(196,152,42,.12)', color: C.gold, border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: '12px 0', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: "'Jost',sans-serif" }}>
-              📁 View in My Matters
+              <Icon e="📁" /> View in My Matters
             </button>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <button onClick={() => navigate('/bench/directory')}

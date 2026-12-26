@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import Logo from '../components/Logo';
 import EmailCodeForm from '../components/EmailCodeForm';
+import Icon from '../components/Icon';
 
 // Remembered for this tab, so a reload while the user checks their email keeps the code step
 const PENDING_KEY = 'clearcase_pending_registration';
@@ -60,8 +61,8 @@ export default function Register() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#121C2C', padding: '40px 20px' }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 40, width: '100%', maxWidth: 420, boxShadow: '0 24px 48px rgba(0,0,0,.28)' }}>
+    <div className="mesh" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div className="rise" style={{ background: 'white', borderRadius: '28px 8px 28px 28px', padding: 40, width: '100%', maxWidth: 420, boxShadow: '0 24px 48px rgba(0,0,0,.28)' }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <Logo size={48} variant="light" style={{ display: 'inline-block' }} />
           <h1 style={{ fontSize: 24, color: '#1C2A40', marginTop: 8, fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700 }}>{pending ? 'Verify your email' : 'Create Account'}</h1>
@@ -70,7 +71,7 @@ export default function Register() {
 
         {message && (
           <div style={{ background: '#FAF0DF', border: '1px solid rgba(176,127,42,.3)', borderRadius: 11, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#7A5A1A', fontWeight: 600 }}>
-            🔒 {message}
+            <Icon e="🔒" /> {message}
           </div>
         )}
         {from && !message && (

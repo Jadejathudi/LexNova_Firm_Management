@@ -1,21 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../utils/api';
-import { useAuth } from '../../context/AuthContext';
+import PaymentsToCheck from '../../components/PaymentsToCheck';
+import NewInvoiceForm from '../../components/NewInvoiceForm';
 
 export default function CRMFinance() {
-  const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [adding, setAdding] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('all');
 
+  const load = async () => {
+    const [inv, pay] = await Promise.all([api.getInvoices(), api.getPayments().catch(() => [])]);
+    setInvoices(inv);
+    setPayments(pay);
+  };
+
   useEffect(() => {
-    api.getInvoices()
-      .then(setInvoices)
+    load()
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
 
   const filtered = filterStatus === 'all' ? invoices : invoices.filter(i => i.status === filterStatus);
+  const waiting = new Set(payments.filter(p => p.status === 'submitted').map(p => p.invoice_id));
   const totalPaid = invoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.total_amount, 0);
   const totalPending = invoices.filter(i => ['sent', 'overdue'].includes(i.status)).reduce((s, i) => s + i.total_amount, 0);
   const totalOverdue = invoices.filter(i => i.status === 'overdue').reduce((s, i) => s + i.total_amount, 0);
@@ -23,8 +31,7 @@ export default function CRMFinance() {
   const updateStatus = async (id, status) => {
     try {
       await api.updateInvoiceStatus(id, status);
-      const inv = await api.getInvoices();
-      setInvoices(inv);
+      await load();
     } catch (err) {
       alert(err.message);
     }
@@ -34,7 +41,13 @@ export default function CRMFinance() {
 
   return (
     <div>
-      <h2 style={{ color: '#1C2A40', marginBottom: 20 }}>Finance</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+        <h2 style={{ color: '#1C2A40', margin: 0 }}>Finance</h2>
+        {!adding && <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>New invoice</button>}
+      </div>
+
+      {adding && <NewInvoiceForm onClose={() => setAdding(false)} onCreated={async () => { await load(); setAdding(false); }} />}
+      <PaymentsToCheck payments={payments} onDone={load} />
 
       <div className="stats-grid">
         <div className="stat-card">
@@ -92,10 +105,11 @@ export default function CRMFinance() {
                 {inv.status === 'draft' && (
                   <button className="btn btn-sm btn-navy" onClick={() => updateStatus(inv.invoice_id, 'sent')}>Send</button>
                 )}
-                {inv.status === 'sent' && (
+                {waiting.has(inv.invoice_id) && <span className="ui-muted">UPI payment to check above</span>}
+                {inv.status === 'sent' && !waiting.has(inv.invoice_id) && (
                   <button className="btn btn-sm btn-gold" onClick={() => updateStatus(inv.invoice_id, 'paid')}>Mark Paid</button>
                 )}
-                {inv.status === 'overdue' && (
+                {inv.status === 'overdue' && !waiting.has(inv.invoice_id) && (
                   <button className="btn btn-sm btn-gold" onClick={() => updateStatus(inv.invoice_id, 'paid')}>Mark Paid</button>
                 )}
               </td>

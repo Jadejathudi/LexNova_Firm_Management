@@ -1,8 +1,10 @@
 // The only file that knows which email service is used. The settings choose it:
 // Resend when its two settings are there, otherwise Gmail, otherwise the terminal (local only).
+const dns = require('dns').promises;
 const nodemailer = require('nodemailer');
 
 const SEND_TIMEOUT_MS = 10000;
+const DELIVERY_WAIT_MS = 15000; // a wrong address is normally reported within 3 seconds
 
 // Reserved names that never have a real mailbox (the demo accounts use them).
 // Sending to them only produces bounces, which hurts delivery to real users.
@@ -46,19 +48,68 @@ ${link ? `<p style="margin:20px 0"><a href="${escapeHtml(link)}" style="backgrou
   return { text, html };
 }
 
+// Can this address exist? Checks how it is written, Gmail's own rules, and that the domain takes mail.
+async function looksValid(email) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+  const [name, domain] = email.toLowerCase().split('@');
+  if (NO_MAILBOX.test(email)) return true; // demo accounts
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    const [user] = name.split('+');
+    const length = user.replace(/\./g, '').length;
+    return /^[a-z0-9]+(\.[a-z0-9]+)*$/.test(user) && length >= 6 && length <= 30;
+  }
+  const missing = (err) => err.code === 'ENOTFOUND' || err.code === 'ENODATA';
+  try {
+    const servers = await dns.resolveMx(domain);
+    return servers.some(server => server.exchange && server.exchange !== '.');
+  } catch (err) {
+    if (!missing(err)) return true; // the lookup itself failed, so don't blame the address
+    // Without a mail server record, mail goes to the domain's own address
+    return dns.resolve4(domain).then(() => true, e => !missing(e));
+  }
+}
+
+const resendHeaders = () => ({
+  Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+  'Content-Type': 'application/json',
+  'User-Agent': 'app-server/1.0', // Resend rejects requests without one
+});
+
+// Waits for the mail server's answer about an email just sent:
+// 'delivered'; 'refused': there is no such mailbox; 'no_answer': nothing in time, or sending failed;
+// 'unchecked': the answer can't be read (Gmail sending, or a Resend key without full access).
+// https://resend.com/docs/api-reference/emails/retrieve-email
+async function deliveryResult(id) {
+  if (!id) return 'unchecked';
+  const until = Date.now() + DELIVERY_WAIT_MS;
+  while (Date.now() < until) {
+    await new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      const res = await fetch(`https://api.resend.com/emails/${id}`, { headers: resendHeaders(), signal: AbortSignal.timeout(3000) });
+      if (res.status === 401 || res.status === 403) {
+        console.error('[EMAIL] Cannot check addresses: RESEND_API_KEY needs "Full access"');
+        return 'unchecked';
+      }
+      if (!res.ok) continue;
+      const { last_event } = await res.json();
+      if (last_event === 'bounced' || last_event === 'suppressed') return 'refused';
+      if (['delivered', 'opened', 'clicked'].includes(last_event)) return 'delivered';
+      if (last_event === 'failed') return 'no_answer';
+    } catch { /* try again until the time is up */ }
+  }
+  return 'no_answer';
+}
+
 // Resend: https://resend.com/docs/api-reference/emails/send-email
 async function sendWithResend({ to, subject, text, html }) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'app-server/1.0', // Resend rejects requests without one
-    },
+    headers: resendHeaders(),
     body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], reply_to: process.env.EMAIL_REPLY_TO || undefined, subject, text, html }),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Email service answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return (await res.json()).id;
 }
 
 // Gmail, signed in with an app password: https://support.google.com/accounts/answer/185833
@@ -76,15 +127,16 @@ async function sendWithGmail({ to, subject, text, html }) {
 }
 
 // sendEmail({ to, subject, title, lines, code, path, button })
+// Returns Resend's id for the email, for deliveryResult(); nothing with Gmail or without email settings.
 async function sendEmail({ to, subject, ...content }) {
   const mode = deliveryMode();
   const { text, html } = render(content);
   if (mode === 'console') {
     console.log(`\n[EMAIL not sent: no email settings] To: ${to}\nSubject: ${subject}\n${text}\n`);
-    return;
+    return undefined;
   }
-  if (NO_MAILBOX.test(to)) return;
-  await chooseSender()({ to, subject, text, html });
+  if (NO_MAILBOX.test(to)) return undefined;
+  return chooseSender()({ to, subject, text, html });
 }
 
-module.exports = { sendEmail, deliveryMode };
+module.exports = { sendEmail, deliveryMode, looksValid, deliveryResult };

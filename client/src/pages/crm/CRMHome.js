@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
 import { StatTile, Section, Skeleton, QuickAction, greeting, ROLE_LABELS } from '../../components/ui';
 import CRMDashboardPage from './CRMDashboardPage';
+import Icon from '../../components/Icon';
 
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 const inrShort = (n) => {
@@ -74,7 +75,7 @@ function BillingHome({ user }) {
 
       <div className="crm-two-col">
         <Section title="Due next" subtitle="Sent invoices by due date" delay={120}>
-          {!invoices ? <Skeleton lines={4} /> : dueSoon.length === 0 ? <div className="ui-muted">Nothing outstanding. 🎉</div> : dueSoon.map((i) => (
+          {!invoices ? <Skeleton lines={4} /> : dueSoon.length === 0 ? <div className="ui-muted">Nothing outstanding. <Icon e="🎉" /></div> : dueSoon.map((i) => (
             <div key={i.invoice_id} className="ui-list-row">
               <div style={{ minWidth: 0 }}>
                 <strong>{i.invoice_number}</strong> <span className="ui-muted">· {i.client_name || i.matter_title}</span>
@@ -165,7 +166,7 @@ function ReceptionHome({ user }) {
           ))}
         </Section>
         <Section title="Waiting for the desk" delay={180}>
-          {!state ? <Skeleton lines={4} /> : (pendingReq.length + newGuests.length + s.bench.length) === 0 ? <div className="ui-muted">All caught up. 🎉</div> : (
+          {!state ? <Skeleton lines={4} /> : (pendingReq.length + newGuests.length + s.bench.length) === 0 ? <div className="ui-muted">All caught up. <Icon e="🎉" /></div> : (
             <>
               {pendingReq.slice(0, 4).map((r) => (
                 <div key={r.request_id} className="ui-list-row ui-clickable" onClick={() => navigate('/crm/consultations')}>

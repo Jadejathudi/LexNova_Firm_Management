@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken, generateToken } = require('../middleware/auth');
-const { sendPasswordChanged } = require('../lib/notify');
+const { notifyPasswordChanged } = require('../lib/notify');
 
 // Self-service profile for every role: GET/PATCH /api/profile, POST /api/profile/password
 
@@ -174,7 +174,7 @@ module.exports = function (sql) {
         sql`UPDATE users SET password_hash = ${hash}, updated_at = NOW() WHERE user_id = ${req.user.user_id}`,
         sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, resource_id, ip_address) VALUES (${uuidv4()}, ${req.user.user_id}, 'CHANGE_PASSWORD', 'user', ${req.user.user_id}, ${req.ip})`,
       ]);
-      await sendPasswordChanged(rows[0].email);
+      await notifyPasswordChanged(sql, req.user.user_id);
       // Other devices are signed out; this one carries on with a new token
       res.json({ message: 'Password updated', token: generateToken({ ...req.user, password_hash: hash }) });
     } catch (err) { next(err); }

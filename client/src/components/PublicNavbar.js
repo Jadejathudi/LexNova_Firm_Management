@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from './Logo';
 import NavIcons from './NavIcons';
+import Icon, { withIcon } from './Icon';
 
 const NAV_LINKS = [
   { label: 'Find Advocate', path: '/advocates' },
@@ -62,7 +63,7 @@ export default function PublicNavbar() {
           className="public-nav-links">
           {NAV_LINKS.map(({ label, path }) => (
             <button key={path} onClick={() => navigate(path)} style={linkStyle(path)}>
-              {label}
+              {withIcon(label)}
             </button>
           ))}
           {user && (
@@ -83,7 +84,7 @@ export default function PublicNavbar() {
             onMouseOver={e => e.currentTarget.style.background = '#aa3c35'}
             onMouseOut={e => e.currentTarget.style.background = '#C2453D'}
           >
-            🚨 Urgent Help
+            <Icon e="🚨" /> Urgent Help
           </button>
           {user ? (
             <button onClick={() => navigate(dashPath)} style={{
@@ -133,7 +134,7 @@ export default function PublicNavbar() {
               textAlign: 'left', padding: '13px 28px', fontSize: '15px', fontWeight: 500,
               cursor: 'pointer', borderBottom: '1px solid rgba(255,255,255,.06)', fontFamily: 'inherit',
             }}>
-              {label}
+              {withIcon(label)}
             </button>
           ))}
           {user && (
@@ -151,7 +152,7 @@ export default function PublicNavbar() {
       {/* Compliance banner */}
       <div style={{ background: '#EAF1F8', borderBottom: '1px solid rgba(42,84,127,.14)', padding: '7px 32px' }}>
         <p style={{ fontSize: '11.5px', color: '#2A547F', maxWidth: '1160px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: 8, lineHeight: 1.4 }}>
-          ⚖ ClearCase is a legal technology platform, not a law firm. Advocates are independently enrolled with Bar Councils.{' '}
+          <Icon e="⚖" /> ClearCase is a legal technology platform, not a law firm. Advocates are independently enrolled with Bar Councils.{' '}
           <button onClick={() => navigate('/compliance')} style={{
             background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer',
             fontWeight: 600, color: '#2A547F', fontSize: '11.5px', fontFamily: 'inherit', padding: 0,

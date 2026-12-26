@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import Logo from '../../components/Logo';
 import { C, TIERS, STEPS, DISCLAIMER, BenchAvatar, TierBadge, SlotBar, JudgeName, benchFetch } from './benchConstants';
+import Icon from '../../components/Icon';
 
 function DiscStrip() {
   return (
     <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
       <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>
-        ⚖ {DISCLAIMER}
+        <Icon e="⚖" /> {DISCLAIMER}
       </p>
     </div>
   );
@@ -53,7 +54,7 @@ export default function BenchLanding() {
         background: `radial-gradient(ellipse 80% 60% at 50% 0%,rgba(196,152,42,.1) 0%,transparent 65%),${C.ink}`,
       }}>
         <div style={{ maxWidth: 820, margin: '0 auto' }}>
-          <div style={{ fontSize: 52, marginBottom: 24, display: 'inline-block' }}>⚖️</div>
+          <div style={{ fontSize: 52, marginBottom: 24, display: 'inline-block' }}><Icon e="⚖" /></div>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.16em', textTransform: 'uppercase', color: C.gold, marginBottom: 18 }}>
             Exclusive to ClearCase · Telangana &amp; Andhra Pradesh
           </div>
@@ -136,7 +137,7 @@ export default function BenchLanding() {
             {loading ? (
               <div style={{ color: C.gray, fontSize: 14 }}>Loading judges…</div>
             ) : featured.map(j => (
-              <div key={j.judge_id} onClick={() => navigate(`/bench/judges/${j.judge_id}`)}
+              <div className="bench-lift" key={j.judge_id} onClick={() => navigate(`/bench/judges/${j.judge_id}`)}
                 style={{ background: C.charcoal, border: `1px solid ${TIERS[j.tier].border}`, borderRadius: 4, padding: 20, cursor: 'pointer', background: `linear-gradient(135deg,${C.charcoal},${TIERS[j.tier].bg})` }}>
                 <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 12 }}>
                   <BenchAvatar judge={j} size={52} />
@@ -219,7 +220,7 @@ export default function BenchLanding() {
       {/* ── Scarcity ──────────────────────────────────────────── */}
       <section style={{ padding: '72px 80px', background: C.ink, textAlign: 'center' }}>
         <div style={{ maxWidth: 580, margin: '0 auto' }}>
-          <div style={{ fontSize: 40, marginBottom: 18 }}>⚡</div>
+          <div style={{ fontSize: 40, marginBottom: 18 }}><Icon e="⚡" /></div>
           <h2 style={{ fontFamily: "'EB Garamond',serif", fontSize: 38, fontWeight: 700, marginBottom: 14 }}>Monthly slots fill quickly.</h2>
           <p style={{ fontFamily: "'EB Garamond',serif", fontSize: 16, color: C.grayLight, lineHeight: 1.85, marginBottom: 10 }}>
             Each judge accepts a fixed number of sessions per month — by design. This ensures every client receives their full, undivided attention.
@@ -227,7 +228,7 @@ export default function BenchLanding() {
           <p style={{ fontSize: 13, color: C.gray, marginBottom: 32, fontStyle: 'italic' }}>Sessions do not roll over. Unfilled slots expire at month-end.</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 10, marginBottom: 32, textAlign: 'left' }}>
             {judges.filter(j => j.is_available).slice(0, 4).map(j => (
-              <div key={j.judge_id} onClick={() => navigate(`/bench/judges/${j.judge_id}`)}
+              <div className="bench-lift" key={j.judge_id} onClick={() => navigate(`/bench/judges/${j.judge_id}`)}
                 style={{ background: C.charcoal, border: `1px solid ${j.slots_left <= 2 ? 'rgba(220,38,38,.3)' : C.border}`, borderRadius: 4, padding: 14, cursor: 'pointer' }}>
                 <div style={{ fontFamily: "'EB Garamond',serif", fontSize: 13, color: C.parchment, marginBottom: 7, lineHeight: 1.3 }}>{j.name.split('(')[0].trim()}</div>
                 <div style={{ fontSize: 11, color: C.gray, marginBottom: 7 }}>{TIERS[j.tier]?.badge}</div>

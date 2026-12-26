@@ -28,7 +28,7 @@ export default function BenchServices() {
         <div style={{ maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>
           {SERVICES.map((s, i) => (
             <div key={s.id} style={{
-              background: C.charcoal, border: `1px solid ${i === 0 ? C.gold : C.border}`,
+              border: `1px solid ${i === 0 ? C.gold : C.border}`,
               borderRadius: 4, padding: 32,
               display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: 24, alignItems: 'center',
               background: i === 0 ? `linear-gradient(135deg,${C.charcoal},rgba(196,152,42,.05))` : C.charcoal,

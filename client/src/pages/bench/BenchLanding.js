@@ -138,7 +138,7 @@ export default function BenchLanding() {
               <div style={{ color: C.gray, fontSize: 14 }}>Loading judges…</div>
             ) : featured.map(j => (
               <div className="bench-lift" key={j.judge_id} onClick={() => navigate(`/bench/judges/${j.judge_id}`)}
-                style={{ background: C.charcoal, border: `1px solid ${TIERS[j.tier].border}`, borderRadius: 4, padding: 20, cursor: 'pointer', background: `linear-gradient(135deg,${C.charcoal},${TIERS[j.tier].bg})` }}>
+                style={{ border: `1px solid ${TIERS[j.tier].border}`, borderRadius: 4, padding: 20, cursor: 'pointer', background: `linear-gradient(135deg,${C.charcoal},${TIERS[j.tier].bg})` }}>
                 <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 12 }}>
                   <BenchAvatar judge={j} size={52} />
                   <div style={{ flex: 1 }}>
@@ -201,7 +201,7 @@ export default function BenchLanding() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16 }}>
             {Object.entries(TIERS).map(([key, t]) => (
-              <div key={key} style={{ background: C.charcoal, border: `1px solid ${t.border}`, borderRadius: 4, padding: 22, background: t.bg }}>
+              <div key={key} style={{ border: `1px solid ${t.border}`, borderRadius: 4, padding: 22, background: t.bg }}>
                 <div style={{ fontFamily: "'EB Garamond',serif", fontSize: 14, fontWeight: 700, color: t.color, marginBottom: 4 }}>{t.badge}</div>
                 <p style={{ fontSize: 12, color: C.grayLight, lineHeight: 1.7, marginBottom: 12 }}>{TIER_DESCS[key]}</p>
                 <div style={{ height: 1, background: C.border, marginBottom: 12 }} />

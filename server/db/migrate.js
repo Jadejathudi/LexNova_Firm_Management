@@ -6,7 +6,7 @@ const { neon } = require('@neondatabase/serverless');
 // before the new version goes live, against the DATABASE_URL of that environment.
 // Each step runs once per database and is remembered in applied_migrations.
 // To change the database later, add a new file with STATEMENTS and list it here; don't edit an old one.
-const MIGRATIONS = ['migrate-email-verification', 'migrate-upi-payments'];
+const MIGRATIONS = ['migrate-email-verification', 'migrate-upi-payments', 'migrate-production-fixes'];
 
 async function migrate() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');

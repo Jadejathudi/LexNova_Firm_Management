@@ -12,8 +12,8 @@ module.exports = function (sql) {
         sql`SELECT COUNT(*) as c FROM cases WHERE status != 'closed'`,
         sql`SELECT COUNT(*) as c FROM hearings WHERE hearing_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'`,
         sql`SELECT COUNT(*) as c FROM invoices WHERE status = 'overdue'`,
-        sql`SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices WHERE status = 'paid' AND paid_at >= DATE_TRUNC('month', NOW())`,
-        sql`SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices WHERE status = 'paid'`,
+        sql`SELECT COALESCE(SUM(total_amount), 0) - (SELECT COALESCE(SUM(amount), 0) FROM refunds WHERE refunded_at >= DATE_TRUNC('month', NOW())) as total FROM invoices WHERE status = 'paid' AND paid_at >= DATE_TRUNC('month', NOW())`,
+        sql`SELECT COALESCE(SUM(total_amount), 0) - (SELECT COALESCE(SUM(amount), 0) FROM refunds WHERE status = 'refunded') as total FROM invoices WHERE status = 'paid'`,
         sql`SELECT COUNT(*) as c FROM clients`,
         sql`SELECT COUNT(*) as c FROM consultations`,
       ]);
@@ -103,12 +103,15 @@ module.exports = function (sql) {
         sql`
           SELECT cs.*,
             cr.matter_type, cr.brief,
-            u.full_name as advocate_name, u.email as advocate_email, u.phone as advocate_phone,
+            COALESCE(u.full_name, cs.former_advocate) as advocate_name, u.email as advocate_email, u.phone as advocate_phone,
+            rf.amount as refund_amount, rf.status as refund_status, rf.reference as refund_reference,
             a.city as advocate_city, a.bar_number as advocate_bar_number
           FROM consultation_sessions cs
           JOIN consultation_requests cr ON cs.request_id = cr.request_id
-          JOIN advocates a ON cs.advocate_id = a.advocate_id
-          JOIN users u ON a.user_id = u.user_id
+          LEFT JOIN advocates a ON cs.advocate_id = a.advocate_id
+          LEFT JOIN users u ON a.user_id = u.user_id
+          LEFT JOIN booking_orders o ON o.session_id = cs.session_id
+          LEFT JOIN refunds rf ON rf.order_id = o.order_id
           WHERE cr.user_id = ${req.user.user_id}
           ORDER BY cs.scheduled_date ASC, cs.scheduled_time ASC
         `,
@@ -202,7 +205,7 @@ module.exports = function (sql) {
           WHERE ma.advocate_id = ${req.user.user_id} AND ma.is_active = 1 AND h.hearing_date >= CURRENT_DATE
           ORDER BY h.hearing_date ASC, h.hearing_time ASC
         `,
-        sql`SELECT COALESCE(SUM(amount), 0) as total FROM advocate_earnings WHERE advocate_id = ${advocate.advocate_id} AND payout_date >= DATE_TRUNC('month', CURRENT_DATE)`,
+        sql`SELECT COALESCE(SUM(amount), 0) as total FROM advocate_earnings WHERE advocate_id = ${advocate.advocate_id} AND status <> 'cancelled' AND COALESCE(payout_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= DATE_TRUNC('month', (NOW() AT TIME ZONE 'Asia/Kolkata')::date)`,
         sql`SELECT COALESCE(SUM(amount), 0) as total FROM advocate_earnings WHERE advocate_id = ${advocate.advocate_id} AND status = 'pending'`,
         sql`
           SELECT rc.*, u.full_name as client_name, u.phone as client_phone, u.email as client_email

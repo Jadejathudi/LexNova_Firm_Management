@@ -9,6 +9,8 @@ const { insertWithNumber } = require('../lib/numbering');
 const { notify, formatWhen } = require('../lib/notify');
 const { joinCall } = require('../lib/video');
 const { generateMeetUrl } = require('../googleCalendar');
+const { todayInIndia, startsAt, isRealDate, normalizeTimeString, lockAdvocate: lockJudge } = require('../lib/slots');
+const { photoLink, sendPhoto } = require('../lib/photos');
 
 const DESK_ROLES = ['managing_partner', 'advisor', 'reception'];
 
@@ -45,6 +47,30 @@ const BENCH_SERVICES = [
 
 const TIME_SLOTS = ['9:00 AM', '10:00 AM', '11:00 AM', '2:00 PM', '3:00 PM', '4:00 PM'];
 
+// Photos go as links, see lib/photos.js
+const JUDGE_PHOTO = `${photoLink('/api/bench/judges', 'j.judge_id', 'j.profile_photo')} AS profile_photo`;
+// What anyone may see about a judge
+const JUDGE_PROFILE = `j.judge_id, j.name, j.initials, j.tier, j.retired_year, j.years_on_bench, j.city, j.state, j.areas, j.bio,
+  j.education, j.notable_areas, j.languages, j.total_slots, j.is_active, ${JUDGE_PHOTO}`;
+
+// SQL condition: does another session already have this judge at this time? A time the desk confirmed
+// replaces the one the client asked for. Each argument is a placeholder.
+const slotTaken = ({ judge, date, slot, except = "''" }) => `(
+  EXISTS (
+    SELECT 1 FROM bench_bookings t
+    WHERE t.judge_id = ${judge} AND t.status <> 'cancelled' AND t.booking_id <> ${except}
+      AND COALESCE(t.confirmed_date, t.preferred_date) = ${date} AND COALESCE(t.confirmed_slot, t.preferred_slot) = ${slot})
+  OR EXISTS (SELECT 1 FROM bench_blocked_slots x WHERE x.judge_id = ${judge} AND x.slot_date = ${date} AND x.time_slot = ${slot}))`;
+
+// Gives the judge back the monthly place a booking used, in the month it was made
+const RETURN_PLACE = `
+  UPDATE bench_judge_slots p SET slots_booked = GREATEST(p.slots_booked - 1, 0)
+  FROM done WHERE p.judge_id = done.judge_id AND p.month_year = TO_CHAR(done.created_at, 'YYYY-MM')`;
+
+const STATUSES = ['pending', 'intake_scheduled', 'intake_done', 'session_scheduled', 'completed', 'cancelled'];
+// What a judge can change each status to
+const JUDGE_NEXT = { pending: ['intake_scheduled'], intake_scheduled: ['intake_done'], intake_done: ['session_scheduled'], session_scheduled: ['completed', 'cancelled'] };
+
 function generateBookingRef() {
   const num = Math.floor(Math.random() * 90000) + 10000;
   return `BCH-${num}`;
@@ -52,21 +78,20 @@ function generateBookingRef() {
 
 function getAvailableDates() {
   const dates = [];
-  const d = new Date();
-  d.setDate(d.getDate() + 2);
+  const d = new Date(`${todayInIndia()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 2);
   while (dates.length < 14) {
-    const dow = d.getDay();
+    const dow = d.getUTCDay();
     if (dow !== 0 && dow !== 6) {
       dates.push(d.toISOString().split('T')[0]);
     }
-    d.setDate(d.getDate() + 1);
+    d.setUTCDate(d.getUTCDate() + 1);
   }
   return dates;
 }
 
 function currentMonthYear() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return new Date().toISOString().slice(0, 7); // UTC, as in the database
 }
 
 function parseJudge(j, slotsBooked) {
@@ -138,7 +163,7 @@ module.exports = function (sql) {
   router.get('/judges', async (req, res) => {
     const { tier, area } = req.query;
     try {
-      let query = `SELECT * FROM bench_judges WHERE is_active = 1`;
+      let query = `SELECT ${JUDGE_PROFILE} FROM bench_judges j WHERE is_active = 1`;
       const params = [];
       let idx = 1;
       if (tier && tier !== 'all') { query += ` AND tier = $${idx++}`; params.push(tier); }
@@ -161,7 +186,7 @@ module.exports = function (sql) {
   // ── GET /judges/:id ────────────────────────────────────────────
   router.get('/judges/:id', async (req, res) => {
     try {
-      const rows = await sql`SELECT * FROM bench_judges WHERE judge_id = ${req.params.id} AND is_active = 1`;
+      const rows = await sql(`SELECT ${JUDGE_PROFILE} FROM bench_judges j WHERE judge_id = $1 AND is_active = 1`, [req.params.id]);
       if (!rows.length) return res.status(404).json({ error: 'Judge not found' });
 
       const monthYear = currentMonthYear();
@@ -175,27 +200,24 @@ module.exports = function (sql) {
     }
   });
 
+  // ── GET /judges/:id/photo ──────────────────────────────────────
+  router.get('/judges/:id/photo', async (req, res, next) => {
+    try {
+      const [row] = await sql`SELECT profile_photo FROM bench_judges WHERE judge_id = ${req.params.id}`;
+      sendPhoto(res, row?.profile_photo);
+    } catch (err) { next(err); }
+  });
+
   // ── GET /judges/:id/slots?date=YYYY-MM-DD ─────────────────────
   router.get('/judges/:id/slots', async (req, res) => {
     const { date } = req.query;
     try {
       let blockedSlots = [];
-      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        const rows = await sql`
-          SELECT time_slot FROM bench_blocked_slots
-          WHERE judge_id = ${req.params.id} AND slot_date = ${date}
-        `;
-        blockedSlots = rows.map(r => r.time_slot);
-
-        // Also block slots already booked for this date
-        const booked = await sql`
-          SELECT preferred_slot FROM bench_bookings
-          WHERE judge_id = ${req.params.id} AND preferred_date = ${date}
-          AND status NOT IN ('cancelled')
-        `;
-        booked.forEach(b => {
-          if (!blockedSlots.includes(b.preferred_slot)) blockedSlots.push(b.preferred_slot);
-        });
+      if (isRealDate(date)) {
+        const rows = await sql(`
+          SELECT slot FROM unnest($3::text[]) AS slot
+          WHERE ${slotTaken({ judge: '$1::text', date: '$2::date', slot: 'slot' })}`, [req.params.id, date, TIME_SLOTS]);
+        blockedSlots = rows.map(r => r.slot);
       }
       res.json({
         available_dates: getAvailableDates(),
@@ -221,6 +243,9 @@ module.exports = function (sql) {
     if (!validServices.includes(service_type)) {
       return res.status(400).json({ error: 'Invalid service_type' });
     }
+    if (!['video', 'phone'].includes(session_format)) return res.status(400).json({ error: 'Choose a video or phone session' });
+    if (!getAvailableDates().includes(preferred_date)) return res.status(400).json({ error: 'That date is not open for booking. Please choose one of the dates shown.' });
+    if (!TIME_SLOTS.includes(preferred_slot)) return res.status(400).json({ error: 'Please choose one of the times shown.' });
 
     try {
       // Verify judge exists and has capacity
@@ -236,16 +261,6 @@ module.exports = function (sql) {
         return res.status(400).json({ error: 'This judge has no available slots this month' });
       }
 
-      // Check slot not already taken on that date
-      const slotTaken = await sql`
-        SELECT booking_id FROM bench_bookings
-        WHERE judge_id = ${judge_id} AND preferred_date = ${preferred_date}
-        AND preferred_slot = ${preferred_slot} AND status NOT IN ('cancelled')
-      `;
-      if (slotTaken.length) {
-        return res.status(400).json({ error: 'This time slot is already booked. Please choose another.' });
-      }
-
       // Generate unique booking ref
       let bookingRef = generateBookingRef();
       const refCheck = await sql`SELECT booking_id FROM bench_bookings WHERE booking_ref = ${bookingRef}`;
@@ -253,22 +268,26 @@ module.exports = function (sql) {
 
       const bookingId = uuidv4();
 
-      await sql`
-        INSERT INTO bench_bookings
-          (booking_id, booking_ref, judge_id, user_id, service_type,
-           preferred_date, preferred_slot, session_format, status, created_at, updated_at)
-        VALUES
-          (${bookingId}, ${bookingRef}, ${judge_id}, ${userId}, ${service_type},
-           ${preferred_date}, ${preferred_slot}, ${session_format},
-           'pending', NOW(), NOW())
-      `;
-
-      // Increment slot count
-      if (slotRows.length) {
-        await sql`UPDATE bench_judge_slots SET slots_booked = slots_booked + 1 WHERE judge_id = ${judge_id} AND month_year = ${monthYear}`;
-      } else {
-        await sql`INSERT INTO bench_judge_slots (slot_id, judge_id, month_year, slots_booked) VALUES (${uuidv4()}, ${judge_id}, ${monthYear}, 1)`;
-      }
+      // Requests for the same judge wait for each other, so only the first gets the time and the monthly place
+      const [, added] = await sql.transaction([
+        lockJudge(sql, judge_id),
+        sql(`
+          WITH added AS (
+            INSERT INTO bench_bookings
+              (booking_id, booking_ref, judge_id, user_id, service_type, preferred_date, preferred_slot, session_format, status, created_at, updated_at)
+            SELECT $4::text, $5::text, $1::text, $6::text, $7::text, $2::date, $3::text, $8::text, 'pending', NOW(), NOW()
+            WHERE NOT ${slotTaken({ judge: '$1::text', date: '$2::date', slot: '$3::text' })}
+              AND COALESCE((SELECT slots_booked FROM bench_judge_slots WHERE judge_id = $1::text AND month_year = $9::text), 0) < $10::int
+            RETURNING booking_id
+          ), counted AS (
+            INSERT INTO bench_judge_slots (slot_id, judge_id, month_year, slots_booked)
+            SELECT $11::text, $1::text, $9::text, 1 FROM added
+            ON CONFLICT (judge_id, month_year) DO UPDATE SET slots_booked = bench_judge_slots.slots_booked + 1
+          )
+          SELECT booking_id FROM added`,
+          [judge_id, preferred_date, preferred_slot, bookingId, bookingRef, userId, service_type, session_format, monthYear, judge.total_slots, uuidv4()]),
+      ]);
+      if (added.length === 0) return res.status(409).json({ error: 'This time slot is already booked. Please choose another.' });
 
       // Auto-create lightweight matter when the booker has a client record
       let matterId = null;
@@ -320,13 +339,12 @@ module.exports = function (sql) {
   // Booking refs are short enough to guess, so anyone else gets the same answer as for a wrong ref
   router.get('/bookings/ref/:ref', authenticateToken, async (req, res) => {
     try {
-      const rows = await sql`
-        SELECT b.*, j.name AS judge_name, j.tier, j.city, j.initials, j.profile_photo
+      const rows = await sql(`
+        SELECT b.*, j.name AS judge_name, j.tier, j.city, j.initials, ${JUDGE_PHOTO}
         FROM bench_bookings b
         JOIN bench_judges j ON b.judge_id = j.judge_id
-        WHERE b.booking_ref = ${req.params.ref}
-          AND (${DESK_ROLES.includes(req.user.role)}::boolean OR b.user_id = ${req.user.user_id} OR j.user_id = ${req.user.user_id})
-      `;
+        WHERE b.booking_ref = $1 AND ($2::boolean OR b.user_id = $3 OR j.user_id = $3)`,
+        [req.params.ref, DESK_ROLES.includes(req.user.role), req.user.user_id]);
       if (!rows.length) return res.status(404).json({ error: 'Booking not found' });
       res.json(rows[0]);
     } catch (err) {
@@ -361,16 +379,15 @@ module.exports = function (sql) {
   // ── GET /my-sessions (requires auth) ──────────────────────────
   router.get('/my-sessions', authenticateToken, async (req, res) => {
     try {
-      const rows = await sql`
-        SELECT b.*, j.name AS judge_name, j.tier, j.city, j.initials, j.profile_photo, j.years_on_bench,
+      const rows = await sql(`
+        SELECT b.*, j.name AS judge_name, j.tier, j.city, j.initials, ${JUDGE_PHOTO}, j.years_on_bench,
                m.matter_id AS matter_id, m.matter_ref AS matter_ref, cd.case_summary
         FROM bench_bookings b
         JOIN bench_judges j ON b.judge_id = j.judge_id
         LEFT JOIN matters m ON m.bench_booking_id = b.booking_id
         LEFT JOIN bench_case_details cd ON cd.booking_id = b.booking_id
-        WHERE b.user_id = ${req.user.user_id}
-        ORDER BY b.created_at DESC
-      `;
+        WHERE b.user_id = $1
+        ORDER BY b.created_at DESC`, [req.user.user_id]);
       res.json(rows);
     } catch (err) {
       console.error('GET /bench/my-sessions:', err);
@@ -411,21 +428,46 @@ module.exports = function (sql) {
     authenticateToken,
     requireRole('managing_partner', 'advisor', 'reception'),
     async (req, res) => {
-      const { status, intake_notes, session_notes, confirmed_date, confirmed_slot } = req.body;
+      const { intake_notes, session_notes } = req.body;
       try {
         const [before] = await sql`SELECT * FROM bench_bookings WHERE booking_id = ${req.params.id}`;
-        const [after] = await sql`
-          UPDATE bench_bookings SET
-            status         = COALESCE(${status || null}, status),
-            intake_notes   = COALESCE(${intake_notes || null}, intake_notes),
-            session_notes  = COALESCE(${session_notes || null}, session_notes),
-            confirmed_date = COALESCE(${confirmed_date || null}::DATE, confirmed_date),
-            confirmed_slot = COALESCE(${confirmed_slot || null}, confirmed_slot),
-            updated_at     = NOW()
-          WHERE booking_id = ${req.params.id}
-          RETURNING *
-        `;
-        if (before && after) await Promise.all([notifyBookingChange(before, after), notifyJudge(before, after)]);
+        if (!before) return res.status(404).json({ error: 'Booking not found' });
+        const status = req.body.status || before.status;
+        const date = req.body.confirmed_date || before.confirmed_date;
+        const slot = req.body.confirmed_slot || before.confirmed_slot;
+        if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
+        if (before.status === 'cancelled' && status !== 'cancelled') return res.status(409).json({ error: 'This session was cancelled and its time may be taken. Ask the client to book again.' });
+
+        const moved = date !== before.confirmed_date || slot !== before.confirmed_slot;
+        if (moved && ['completed', 'cancelled'].includes(before.status)) return res.status(409).json({ error: `This session is already ${before.status}` });
+        if (moved && status !== 'cancelled') {
+          if (date && !isRealDate(date)) return res.status(400).json({ error: 'Enter a valid date' });
+          if (slot && slot !== before.confirmed_slot && !TIME_SLOTS.includes(slot)) return res.status(400).json({ error: `Choose one of these times: ${TIME_SLOTS.join(', ')}` });
+          const time = normalizeTimeString(slot || before.preferred_slot);
+          if (!time || !(startsAt(date || before.preferred_date, time) > new Date())) return res.status(400).json({ error: 'Choose a date and time in the future' });
+        }
+
+        const [, saved] = await sql.transaction([
+          lockJudge(sql, before.judge_id),
+          sql(`
+            WITH done AS (
+              UPDATE bench_bookings SET
+                status = $4::text, confirmed_date = $5::date, confirmed_slot = $6::text,
+                intake_notes = COALESCE($7::text, intake_notes), session_notes = COALESCE($8::text, session_notes), updated_at = NOW()
+              WHERE booking_id = $9::text AND status = $10::text
+                AND (NOT $11::boolean OR NOT ${slotTaken({ judge: '$1::text', date: '$2::date', slot: '$3::text', except: '$9::text' })})
+              RETURNING *
+            ), returned AS (${RETURN_PLACE} AND done.status = 'cancelled' AND $10::text <> 'cancelled')
+            SELECT * FROM done`,
+            [before.judge_id, date || before.preferred_date, slot || before.preferred_slot, status, date, slot,
+              intake_notes || null, session_notes || null, before.booking_id, before.status, moved && status !== 'cancelled']),
+        ]);
+        const after = saved[0];
+        if (!after) {
+          const [now] = await sql`SELECT status FROM bench_bookings WHERE booking_id = ${before.booking_id}`;
+          return res.status(409).json({ error: now?.status === before.status ? 'The judge already has a session at that time. Please choose another one.' : 'This session was changed a moment ago. Please refresh the page.' });
+        }
+        await Promise.all([notifyBookingChange(before, after), notifyJudge(before, after)]);
         res.json({ success: true });
       } catch (err) {
         console.error('PATCH /bench/admin/bookings/:id:', err);
@@ -441,10 +483,9 @@ module.exports = function (sql) {
     async (req, res) => {
       try {
         const monthYear = currentMonthYear();
-        const judges = await sql`
-          SELECT * FROM bench_judges
-          ORDER BY CASE tier WHEN 'hc' THEN 1 WHEN 'district' THEN 2 WHEN 'senior' THEN 3 WHEN 'junior' THEN 4 END, name
-        `;
+        const judges = await sql(`
+          SELECT ${JUDGE_PROFILE} FROM bench_judges j
+          ORDER BY CASE tier WHEN 'hc' THEN 1 WHEN 'district' THEN 2 WHEN 'senior' THEN 3 WHEN 'junior' THEN 4 END, name`);
         const slotRows = await sql`SELECT judge_id, slots_booked FROM bench_judge_slots WHERE month_year = ${monthYear}`;
         const slotMap = {};
         slotRows.forEach(r => { slotMap[r.judge_id] = r.slots_booked; });
@@ -666,7 +707,7 @@ module.exports = function (sql) {
     }
 
     try {
-      const judges = await sql`SELECT * FROM bench_judges WHERE user_id = ${req.user.user_id}`;
+      const judges = await sql(`SELECT ${JUDGE_PROFILE} FROM bench_judges j WHERE user_id = $1`, [req.user.user_id]);
       if (!judges.length) {
         return res.status(404).json({ error: 'Judge profile not found' });
       }
@@ -758,15 +799,22 @@ module.exports = function (sql) {
         return res.status(404).json({ error: 'Booking not found or unauthorized' });
       }
 
-      const [after] = await sql`
-        UPDATE bench_bookings SET
-          status         = COALESCE(${status || null}, status),
-          judge_notes    = COALESCE(${judge_notes || null}, judge_notes),
-          session_notes  = COALESCE(${session_notes || null}, session_notes),
-          updated_at     = NOW()
-        WHERE booking_id = ${req.params.id}
-        RETURNING *
-      `;
+      const now = bookings[0].status;
+      const next = status || now;
+      if (next !== now && !JUDGE_NEXT[now]?.includes(next)) return res.status(409).json({ error: `This session is ${now.replace('_', ' ')} and can't be changed to ${String(next).replace('_', ' ')}` });
+
+      const [after] = await sql(`
+        WITH done AS (
+          UPDATE bench_bookings SET
+            status         = $2::text,
+            judge_notes    = COALESCE($3::text, judge_notes),
+            session_notes  = COALESCE($4::text, session_notes),
+            updated_at     = NOW()
+          WHERE booking_id = $1::text AND status = $5::text
+          RETURNING *
+        ), returned AS (${RETURN_PLACE} AND done.status = 'cancelled' AND $5::text <> 'cancelled')
+        SELECT * FROM done`, [req.params.id, next, judge_notes || null, session_notes || null, now]);
+      if (!after) return res.status(409).json({ error: 'This session was changed a moment ago. Please refresh the page.' });
       await notifyBookingChange(bookings[0], after);
 
       res.json({ success: true });
@@ -775,6 +823,21 @@ module.exports = function (sql) {
       res.status(500).json({ error: 'Failed to update session' });
     }
   });
+
+  // A session can only be linked to a case of the client who booked it. A link saved before that
+  // was checked is left out here, so nobody sees someone else's case.
+  async function caseDetails(bookingId) {
+    const [details] = await sql`
+      SELECT cd.*, k.matter_id AS linked_matter_id, k.matter_number AS linked_matter_ref,
+             k.matter_number, k.title AS matter_title, k.status AS matter_status, k.matter_type
+      FROM bench_case_details cd
+      JOIN bench_bookings b ON b.booking_id = cd.booking_id
+      LEFT JOIN clients c ON c.user_id = b.user_id
+      LEFT JOIN cases k ON k.matter_id = cd.linked_matter_id AND k.client_id = c.client_id
+      WHERE cd.booking_id = ${bookingId}
+      ORDER BY k.matter_id NULLS LAST LIMIT 1`;
+    return details || {};
+  }
 
   // ── GET /judge/sessions/:id/case-details ──────────────────────────
   router.get('/judge/sessions/:id/case-details', authenticateToken, async (req, res) => {
@@ -787,13 +850,7 @@ module.exports = function (sql) {
       `;
       if (!bookings.length) return res.status(404).json({ error: 'Booking not found or unauthorized' });
 
-      const rows = await sql`
-        SELECT cd.*, m.matter_number, m.title AS matter_title, m.status AS matter_status, m.matter_type
-        FROM bench_case_details cd
-        LEFT JOIN cases m ON cd.linked_matter_id = m.matter_id
-        WHERE cd.booking_id = ${req.params.id}
-      `;
-      res.json(rows[0] || {});
+      res.json(await caseDetails(req.params.id));
     } catch (err) {
       console.error('GET /bench/judge/sessions/:id/case-details:', err);
       res.status(500).json({ error: 'Failed to fetch case details' });
@@ -803,10 +860,11 @@ module.exports = function (sql) {
   // ── PATCH /judge/sessions/:id/case-details ────────────────────────
   router.patch('/judge/sessions/:id/case-details', authenticateToken, async (req, res) => {
     if (req.user.role !== 'judge') return res.status(403).json({ error: 'Forbidden' });
-    const { case_summary, linked_matter_ref } = req.body;
+    const { case_summary } = req.body;
+    const linked_matter_ref = String(req.body.linked_matter_ref ?? '').trim();
     try {
       const bookings = await sql`
-        SELECT b.booking_id FROM bench_bookings b
+        SELECT b.booking_id, b.user_id FROM bench_bookings b
         JOIN bench_judges j ON b.judge_id = j.judge_id
         WHERE b.booking_id = ${req.params.id} AND j.user_id = ${req.user.user_id}
       `;
@@ -814,8 +872,12 @@ module.exports = function (sql) {
 
       let matterId = null;
       if (linked_matter_ref) {
-        const matters = await sql`SELECT matter_id FROM cases WHERE matter_number = ${linked_matter_ref}`;
-        if (matters.length) matterId = matters[0].matter_id;
+        const [found] = await sql`
+          SELECT k.matter_id FROM cases k JOIN clients c ON c.client_id = k.client_id
+          WHERE UPPER(k.matter_number) = UPPER(${linked_matter_ref}) AND c.user_id = ${bookings[0].user_id}`;
+        // The same answer for a wrong number and for another client's case
+        if (!found) return res.status(400).json({ error: 'This client has no case with that number. Check the number or leave it empty.' });
+        matterId = found.matter_id;
       }
 
       const detailId = require('crypto').randomUUID();
@@ -845,13 +907,7 @@ module.exports = function (sql) {
       `;
       if (!bookings.length) return res.status(404).json({ error: 'Booking not found or unauthorized' });
 
-      const rows = await sql`
-        SELECT cd.*, m.matter_number, m.title AS matter_title, m.status AS matter_status
-        FROM bench_case_details cd
-        LEFT JOIN cases m ON cd.linked_matter_id = m.matter_id
-        WHERE cd.booking_id = ${bookings[0].booking_id}
-      `;
-      res.json(rows[0] || {});
+      res.json(await caseDetails(bookings[0].booking_id));
     } catch (err) {
       console.error('GET /bench/bookings/:ref/case-details:', err);
       res.status(500).json({ error: 'Failed to fetch case details' });
@@ -898,16 +954,16 @@ module.exports = function (sql) {
         return res.status(400).json({ error: 'This session can no longer be cancelled' });
       }
 
-      await sql`UPDATE bench_bookings SET status = 'cancelled', updated_at = NOW() WHERE booking_id = ${req.params.id}`;
-
-      const monthYear = currentMonthYear();
-      await sql`
-        UPDATE bench_judge_slots SET slots_booked = GREATEST(slots_booked - 1, 0)
-        WHERE judge_id = ${booking.judge_id} AND month_year = ${monthYear}
-      `;
+      const done = await sql(`
+        WITH done AS (
+          UPDATE bench_bookings SET status = 'cancelled', updated_at = NOW()
+          WHERE booking_id = $1 AND status IN ('pending', 'intake_scheduled') RETURNING *
+        ), returned AS (${RETURN_PLACE})
+        SELECT booking_id FROM done`, [req.params.id]);
+      if (done.length === 0) return res.status(409).json({ error: 'This session can no longer be cancelled' });
 
       const [judge] = await sql`SELECT user_id FROM bench_judges WHERE judge_id = ${booking.judge_id}`;
-      await notify(sql, judge?.user_id, { title: 'Bench Session Cancelled', message: `The client cancelled ${booking.booking_ref} for ${formatWhen(booking.preferred_date, booking.preferred_slot)}.`, type: 'bench', path: '/judge/dashboard', button: 'Open dashboard' });
+      await notify(sql, judge?.user_id, { title: 'Bench Session Cancelled', message: `The client cancelled ${booking.booking_ref} for ${formatWhen(booking.confirmed_date || booking.preferred_date, booking.confirmed_slot || booking.preferred_slot)}.`, type: 'bench', path: '/judge/dashboard', button: 'Open dashboard' });
 
       res.json({ success: true });
     } catch (err) {

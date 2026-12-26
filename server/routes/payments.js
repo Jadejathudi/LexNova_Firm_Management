@@ -5,6 +5,7 @@ const { requireRole } = require('../middleware/rbac');
 const { notify } = require('../lib/notify');
 const { loadSettings, inr } = require('../lib/paymentSettings');
 const createBookings = require('../lib/bookings');
+const { REFUND_ROLES } = require('../lib/sessions');
 
 // Direct UPI payments. Clients pay the firm's own UPI ID, number or QR code outside ClearCase and
 // enter the reference number (UTR). UPI does not tell us that money arrived, so an invoice becomes
@@ -47,8 +48,8 @@ module.exports = function (sql) {
   // GET /fees — what a booking costs, for the public pages
   router.get('/fees', async (req, res, next) => {
     try {
-      const { is_enabled, consultation_fee, urgent_fee } = await loadSettings(sql);
-      res.json({ enabled: is_enabled, consultation_fee, urgent_fee });
+      const { can_pay, consultation_fee, urgent_fee } = await loadSettings(sql);
+      res.json({ enabled: can_pay, consultation_fee, urgent_fee });
     } catch (err) { next(err); }
   });
 
@@ -82,10 +83,10 @@ module.exports = function (sql) {
     return order;
   }
 
-  // The UPI details a client pays to, or null while UPI payments are off
+  // The UPI details a client pays to, or null while UPI payments are off or have no details yet
   async function payTo() {
-    const { is_enabled, payee_name, upi_id, mobile, qr_image } = await loadSettings(sql);
-    return is_enabled ? { payee_name, upi_id, mobile, qr_image } : null;
+    const { can_pay, payee_name, upi_id, mobile, qr_image } = await loadSettings(sql);
+    return can_pay ? { payee_name, upi_id, mobile, qr_image } : null;
   }
 
   const readUtr = (body) => {
@@ -156,7 +157,7 @@ module.exports = function (sql) {
           WHERE o.user_id = ${req.user.user_id} AND (o.status = 'checking' OR (o.status = 'awaiting_payment' AND o.hold_until > NOW()))
           ORDER BY o.created_at DESC`,
       ]);
-      res.json({ enabled: settings.is_enabled, orders, payments: Object.fromEntries(payments.map(p => [p.invoice_id, p.status])) });
+      res.json({ enabled: settings.can_pay, orders, payments: Object.fromEntries(payments.map(p => [p.invoice_id, p.status])) });
     } catch (err) { next(err); }
   });
 
@@ -240,6 +241,44 @@ module.exports = function (sql) {
         LEFT JOIN users r ON p.reviewed_by = r.user_id
         ORDER BY (p.status = 'submitted') DESC, p.created_at DESC
         LIMIT 200`);
+    } catch (err) { next(err); }
+  });
+
+  // GET /refunds — money to give back for cancelled bookings, those still to send first
+  router.get('/refunds', requireRole(...REFUND_ROLES), async (req, res, next) => {
+    try {
+      res.json(await sql`
+        SELECT f.*, o.scheduled_date, o.scheduled_time, u.full_name AS client_name, u.phone AS client_phone,
+               i.invoice_number, p.utr, b.full_name AS refunded_by_name
+        FROM refunds f
+        JOIN booking_orders o ON o.order_id = f.order_id
+        JOIN users u ON u.user_id = o.user_id
+        LEFT JOIN invoices i ON i.invoice_id = o.invoice_id
+        LEFT JOIN invoice_payments p ON p.order_id = o.order_id AND p.status = 'confirmed'
+        LEFT JOIN users b ON b.user_id = f.refunded_by
+        ORDER BY (f.status = 'due') DESC, f.created_at DESC
+        LIMIT 200`);
+    } catch (err) { next(err); }
+  });
+
+  // PATCH /refunds/:id — { reference }: the money has been sent to the client
+  router.patch('/refunds/:id', requireRole(...REFUND_ROLES), async (req, res, next) => {
+    const reference = String(req.body?.reference ?? '').trim();
+    if (!reference) return res.status(400).json({ error: 'Enter the reference number of the refund' });
+    if (reference.length > 100) return res.status(400).json({ error: 'Keep the reference under 100 characters' });
+    try {
+      const [refund] = await sql`
+        UPDATE refunds f SET status = 'refunded', reference = ${reference}, refunded_by = ${req.user.user_id}, refunded_at = NOW()
+        FROM booking_orders o
+        WHERE f.refund_id = ${req.params.id} AND f.status = 'due' AND o.order_id = f.order_id
+        RETURNING f.amount, o.user_id`;
+      if (!refund) return res.status(409).json({ error: 'This refund has already been recorded' });
+      await audit(req, 'RECORD_REFUND', 'refund', req.params.id);
+      await notify(sql, refund.user_id, {
+        title: 'Refund sent', type: 'invoice', path: '/dashboard', button: 'Open dashboard',
+        message: `We have sent your refund of ${inr(refund.amount)}. Reference: ${reference}. Please contact us if it does not reach your account.`,
+      });
+      res.json({ message: 'Refund recorded' });
     } catch (err) { next(err); }
   });
 

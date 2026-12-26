@@ -18,11 +18,14 @@ module.exports = function (sql) {
       let invoices;
       if (req.user.role === 'managing_partner' || req.user.role === 'billing') {
         invoices = await sql`
-          SELECT i.*, COALESCE(k.matter_number, m.matter_ref) as matter_number, COALESCE(k.title, m.title) as matter_title, c.full_name as client_name
+          SELECT i.*, COALESCE(k.matter_number, m.matter_ref) as matter_number, COALESCE(k.title, m.title) as matter_title, c.full_name as client_name,
+                 rf.status as refund_status, rf.amount as refund_amount
           FROM invoices i
           LEFT JOIN cases k ON i.matter_id = k.matter_id
           LEFT JOIN matters m ON i.light_matter_id = m.matter_id
           JOIN clients c ON i.client_id = c.client_id
+          LEFT JOIN booking_orders o ON o.invoice_id = i.invoice_id
+          LEFT JOIN refunds rf ON rf.order_id = o.order_id
           ORDER BY i.created_at DESC
         `;
       } else if (req.user.role === 'senior_advocate') {

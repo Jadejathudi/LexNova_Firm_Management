@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require('uuid');
 const { generateMeetUrl } = require('../googleCalendar');
 const { insertWithNumber } = require('./numbering');
 const { notify, formatWhen } = require('./notify');
-const { normalizeTimeString, takenSql, lockAdvocate } = require('./slots');
+const { OFFERED_TIMES, todayInIndia, startsAt, futureSlot, whyClosed, takenSql, lockAdvocate } = require('./slots');
 const { loadSettings, issuedBy, inr } = require('./paymentSettings');
 const { invoiceAttachment } = require('./invoicePdf');
 
@@ -24,16 +24,6 @@ function matterFieldsFor(bookedType, brief) {
 }
 
 const problem = (status, message, extra) => Object.assign(new Error(message), { status, extra });
-const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-const startsAt = (date, time) => new Date(`${date}T${time}:00+05:30`);
-
-// The date and time when they are real and still ahead, otherwise null
-function futureSlot(date, time) {
-  const time24 = normalizeTimeString(time);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !time24) return null;
-  const start = startsAt(date, time24);
-  return start > new Date() ? { date, time: time24 } : null;
-}
 
 // Statements that save an accepted consultation: request, session and, with matterRef, its matter
 function consultationStatements(sql, { requestId, sessionId, matterId, matterRef, clientId, userId, advocateId, date, time, d }) {
@@ -78,7 +68,7 @@ module.exports = function (sql) {
 
   async function openForPayment() {
     const settings = await loadSettings(sql);
-    if (!settings.is_enabled) throw problem(503, 'Online booking is not available right now. Please call us to book.');
+    if (!settings.can_pay) throw problem(503, 'Online booking is not available right now. Please call us to book.');
     return settings;
   }
 
@@ -91,6 +81,8 @@ module.exports = function (sql) {
   // Holds the time while the client pays. Returns the order's id.
   async function orderConsultation(userId, advocateId, slot, details) {
     const { consultation_fee } = await openForPayment();
+    const closed = OFFERED_TIMES.includes(slot.time) ? await whyClosed(sql, advocateId, slot) : 'Please choose one of the times shown.';
+    if (closed) throw problem(400, closed);
     const id = uuidv4();
     const [, , saved] = await sql.transaction([
       lockAdvocate(sql, advocateId),
@@ -180,6 +172,8 @@ module.exports = function (sql) {
       if (!advocate) throw problem(409, 'This advocate is no longer on ClearCase. Contact the client to refund them or book another advocate.');
       slot = newSlot ? futureSlot(newSlot.date, newSlot.time) : futureSlot(order.scheduled_date, order.scheduled_time);
       if (!slot) throw problem(newSlot ? 400 : 409, newSlot ? 'Enter a date and time in the future' : 'The booked time has passed. Agree a new time with the client and enter it below.', { need_time: true });
+      const closed = newSlot && await whyClosed(sql, order.advocate_id, slot, { newBooking: false });
+      if (closed) throw problem(400, closed, { need_time: true });
     }
 
     const clientId = order.client_id || uuidv4();
@@ -274,4 +268,4 @@ module.exports = function (sql) {
   return { orderConsultation, orderUrgentHelp, reportPayment, rejectPayment, confirmPayment };
 };
 
-Object.assign(module.exports, { DESK_ROLES, futureSlot, consultationStatements, bookedMessage });
+Object.assign(module.exports, { DESK_ROLES, problem, consultationStatements, bookedMessage });

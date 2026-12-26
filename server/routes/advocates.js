@@ -4,14 +4,14 @@ const bcrypt = require('bcryptjs');
 const { del } = require('@vercel/blob');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
+const { OFFERED_TIMES, todayInIndia, startsAt, isRealDate, workingHours, fits, toMinutes, lockAdvocate } = require('../lib/slots');
+const { photoLink, sendPhoto } = require('../lib/photos');
 
-const ALL_SLOTS_24 = ['10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00'];
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// What anyone may see. Never the login email, phone or user id.
+const PUBLIC_PROFILE = `a.advocate_id, u.full_name, a.bar_number, a.experience_years, a.specializations, a.state, a.city, a.bio,
+  a.languages, a.rating, a.review_count, a.is_verified, a.is_available, ${photoLink('/api/advocates', 'a.advocate_id', 'a.profile_photo')} AS profile_photo`;
 
-function toMinutes(time24) {
-  const [h, m] = time24.split(':').map(Number);
-  return h * 60 + m;
-}
+const toProfile = (row) => ({ ...row, specializations: JSON.parse(row.specializations || '[]'), languages: JSON.parse(row.languages || '[]') });
 
 function fmt12h(time24) {
   const [h, m] = time24.split(':').map(Number);
@@ -26,7 +26,7 @@ module.exports = function (sql) {
   router.get('/', async (req, res) => {
     const { state, spec, available } = req.query;
     try {
-      let query = `SELECT a.*, u.full_name, u.email FROM advocates a JOIN users u ON a.user_id = u.user_id WHERE a.is_verified = 1`;
+      let query = `SELECT ${PUBLIC_PROFILE} FROM advocates a JOIN users u ON a.user_id = u.user_id WHERE a.is_verified = 1`;
       const params = [];
       let paramIdx = 1;
 
@@ -36,11 +36,7 @@ module.exports = function (sql) {
       query += ' ORDER BY a.rating DESC, a.review_count DESC';
 
       const advocates = await sql(query, params);
-      res.json(advocates.map(adv => ({
-        ...adv,
-        specializations: JSON.parse(adv.specializations),
-        languages: JSON.parse(adv.languages),
-      })));
+      res.json(advocates.map(toProfile));
     } catch (err) {
       console.error('Error fetching advocates:', err);
       res.status(500).json({ error: 'Failed to fetch advocates' });
@@ -50,17 +46,13 @@ module.exports = function (sql) {
   // GET /on-call
   router.get('/on-call', async (req, res) => {
     try {
-      const rows = await sql`
-        SELECT a.*, u.full_name, u.email FROM advocates a
+      const rows = await sql(`
+        SELECT ${PUBLIC_PROFILE} FROM advocates a
         JOIN users u ON a.user_id = u.user_id
         WHERE a.is_verified = 1 AND a.is_available = 1
-        ORDER BY RANDOM() LIMIT 1
-      `;
+        ORDER BY RANDOM() LIMIT 1`);
       if (rows.length === 0) return res.status(404).json({ error: 'No on-call advocate available' });
-      const advocate = rows[0];
-      advocate.specializations = JSON.parse(advocate.specializations);
-      advocate.languages = JSON.parse(advocate.languages);
-      res.json(advocate);
+      res.json(toProfile(rows[0]));
     } catch (err) {
       res.status(500).json({ error: 'Failed to fetch on-call advocate' });
     }
@@ -71,57 +63,41 @@ module.exports = function (sql) {
     const { id } = req.params;
     const { date } = req.query;
 
-    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!isRealDate(date)) {
       return res.status(400).json({ error: 'Valid date required (YYYY-MM-DD)' });
     }
 
-    const today = new Date().toISOString().split('T')[0];
-    if (date < today) {
+    if (date < todayInIndia()) {
       return res.json({ date, is_available: false, reason: 'past', slots: [] });
     }
 
     try {
-      const dayOfWeek = DAY_NAMES[new Date(date + 'T12:00:00').getDay()];
-
-      const availRows = await sql`
-        SELECT is_available, start_time, end_time
-        FROM advocate_availability
-        WHERE advocate_id = ${id} AND day_of_week = ${dayOfWeek}
-      `;
-      const avail = availRows[0];
-
-      const defaultAvail = dayOfWeek !== 'Sun';
-      const isAvailable = avail ? Boolean(avail.is_available) : defaultAvail;
-
-      if (!isAvailable) {
-        return res.json({ date, day_of_week: dayOfWeek, is_available: false, reason: 'day_off', working_hours: null, slots: [] });
+      const [[advocate], hours] = await Promise.all([
+        sql`SELECT is_available FROM advocates WHERE advocate_id = ${id}`,
+        workingHours(sql, id, date),
+      ]);
+      const { day: dayOfWeek, start: startTime, end: endTime } = hours;
+      if (!advocate?.is_available || startTime === null) {
+        return res.json({ date, day_of_week: dayOfWeek, is_available: false, reason: advocate?.is_available ? 'day_off' : 'unavailable', working_hours: null, slots: [] });
       }
 
-      const startTime = avail?.start_time || '09:00';
-      const endTime   = avail?.end_time   || '18:00';
-      const startMin  = toMinutes(startTime);
-      const endMin    = toMinutes(endTime);
-
-      const slotsInWindow = ALL_SLOTS_24.filter(slot => {
-        const m = toMinutes(slot);
-        return m >= startMin && m + 30 <= endMin;
-      });
+      const slotsInWindow = OFFERED_TIMES.filter(slot => fits(hours, slot) && startsAt(date, slot) > new Date());
 
       const booked = await sql`
-        SELECT scheduled_time FROM consultation_sessions
+        SELECT scheduled_time, COALESCE(duration_minutes, 30) AS length FROM consultation_sessions
         WHERE advocate_id = ${id} AND scheduled_date = ${date}
           AND status NOT IN ('cancelled', 'completed')
         UNION ALL
-        SELECT scheduled_time FROM booking_orders -- held for a client who is paying
+        SELECT scheduled_time, 30 FROM booking_orders -- held for a client who is paying
         WHERE advocate_id = ${id} AND scheduled_date = ${date}::text AND status <> 'confirmed' AND hold_until > NOW()
       `;
-      const bookedSet = new Set(booked.map(s => s.scheduled_time));
+      const isBooked = (t24) => booked.some(b => Math.abs(toMinutes(b.scheduled_time) - toMinutes(t24)) < 30);
 
       const slots = slotsInWindow.map(t24 => ({
         time_24: t24,
         time_display: fmt12h(t24),
-        is_booked: bookedSet.has(t24),
-        is_available: !bookedSet.has(t24),
+        is_booked: isBooked(t24),
+        is_available: !isBooked(t24),
       }));
 
       res.json({
@@ -139,18 +115,23 @@ module.exports = function (sql) {
     }
   });
 
+  // GET /:id/photo
+  router.get('/:id/photo', async (req, res, next) => {
+    try {
+      const [row] = await sql`SELECT profile_photo FROM advocates WHERE advocate_id = ${req.params.id}`;
+      sendPhoto(res, row?.profile_photo);
+    } catch (err) { next(err); }
+  });
+
   // GET /:id — Single advocate detail
   router.get('/:id', async (req, res) => {
     try {
-      const rows = await sql`
-        SELECT a.*, u.full_name, u.email
+      const rows = await sql(`
+        SELECT ${PUBLIC_PROFILE}
         FROM advocates a JOIN users u ON a.user_id = u.user_id
-        WHERE a.advocate_id = ${req.params.id}
-      `;
+        WHERE a.advocate_id = $1`, [req.params.id]);
       if (rows.length === 0) return res.status(404).json({ error: 'Advocate not found' });
-      const advocate = { ...rows[0] };
-      advocate.specializations = JSON.parse(advocate.specializations);
-      advocate.languages = JSON.parse(advocate.languages);
+      const advocate = toProfile(rows[0]);
       advocate.reviews = await sql`SELECT * FROM advocate_reviews WHERE advocate_id = ${req.params.id} ORDER BY created_at DESC LIMIT 10`;
       res.json(advocate);
     } catch (err) {
@@ -312,7 +293,20 @@ module.exports = function (sql) {
     }
   });
 
-  // DELETE /admin/:userId — permanently remove an advocate and their linked records
+  // What stops an advocate from being deleted: open consultations, clients who are paying for one,
+  // and requests nobody has answered. Checked again inside the transaction that deletes them.
+  const OPEN_WORK = {
+    sessions: "SELECT 1 FROM consultation_sessions WHERE advocate_id = $1 AND status IN ('scheduled', 'active')",
+    orders: "SELECT 1 FROM booking_orders WHERE advocate_id = $1 AND (status = 'checking' OR (status = 'awaiting_payment' AND hold_until > NOW()))",
+    requests: "SELECT 1 FROM consultation_requests WHERE advocate_id = $1 AND status = 'pending'",
+  };
+  async function openWork(advocateId) {
+    const [n] = await sql(`SELECT ${Object.entries(OPEN_WORK).map(([key, query]) => `(SELECT COUNT(*)::int FROM (${query}) x) AS ${key}`).join(', ')}`, [advocateId]);
+    const count = (number, one) => number > 0 && `${number} ${one}${number === 1 ? '' : 's'}`;
+    return [count(n.sessions, 'open consultation'), count(n.orders, 'booking') && `${count(n.orders, 'booking')} being paid for`, count(n.requests, 'unanswered request')].filter(Boolean);
+  }
+
+  // DELETE /admin/:userId — remove an advocate's account. Clients keep their past consultations.
   router.delete('/admin/:userId', authenticateToken, requireRole('managing_partner'), async (req, res) => {
     const { userId } = req.params;
 
@@ -326,7 +320,13 @@ module.exports = function (sql) {
       `;
       if (advocateRows.length === 0) return res.status(404).json({ error: 'Advocate not found' });
 
-      const advocateId = advocateRows[0].advocate_id;
+      const { advocate_id: advocateId, full_name: advocateName } = advocateRows[0];
+      const refuse = (open) => res.status(409).json({
+        error: `${advocateName} still has ${open.join(', ') || 'open bookings'}. Complete, move or cancel these in Bookings, and check waiting payments in Finance, before deleting the advocate.`,
+      });
+      const open = await openWork(advocateId);
+      if (open.length > 0) return refuse(open);
+
       const uploadedDocuments = await sql`
         SELECT stored_path FROM documents WHERE uploaded_by = ${userId} AND stored_path LIKE 'http%'
       `;
@@ -341,7 +341,11 @@ module.exports = function (sql) {
         return res.status(503).json({ error: "BLOB_READ_WRITE_TOKEN is required to remove this advocate's uploaded files." });
       }
 
+      try {
       await sql.transaction([
+        lockAdvocate(sql, advocateId),
+        // Dividing by zero undoes everything when a booking came in since the check above
+        sql(`SELECT 1 / (CASE WHEN ${Object.values(OPEN_WORK).map(query => `EXISTS (${query})`).join(' OR ')} THEN 0 ELSE 1 END)`, [advocateId]),
         sql`UPDATE clients SET user_id = NULL WHERE user_id = ${userId}`,
         sql`UPDATE clients SET onboarded_by = NULL WHERE onboarded_by = ${userId}`,
         sql`UPDATE cases SET conflict_checked_by = NULL WHERE conflict_checked_by = ${userId}`,
@@ -350,9 +354,6 @@ module.exports = function (sql) {
         sql`UPDATE consultation_requests SET user_id = NULL WHERE user_id = ${userId}`,
         sql`UPDATE bench_bookings SET user_id = NULL WHERE user_id = ${userId}`,
         sql`UPDATE matter_assignments SET assigned_by = NULL WHERE assigned_by = ${userId}`,
-        sql`UPDATE matters SET consultation_id = NULL WHERE consultation_id IN (
-          SELECT request_id FROM consultation_requests WHERE advocate_id = ${advocateId}
-        )`,
         sql`DELETE FROM matter_assignments WHERE advocate_id = ${userId}`,
         sql`DELETE FROM matter_advocates WHERE advocate_id = ${userId}`,
         sql`DELETE FROM matter_notes WHERE author_id = ${userId}`,
@@ -365,26 +366,21 @@ module.exports = function (sql) {
         sql`DELETE FROM matter_documents WHERE uploader_id = ${userId}`,
         sql`DELETE FROM notifications WHERE user_id = ${userId}`,
         sql`DELETE FROM audit_logs WHERE actor_id = ${userId}`,
-        sql`DELETE FROM advocate_earnings
-          WHERE advocate_id = ${advocateId}
-            OR session_id IN (
-              SELECT session_id FROM consultation_sessions
-              WHERE advocate_id = ${advocateId} OR request_id IN (
-                SELECT request_id FROM consultation_requests WHERE advocate_id = ${advocateId}
-              )
-            )
-            OR retainer_id IN (SELECT retainer_id FROM retainer_clients WHERE advocate_id = ${advocateId})`,
-        sql`DELETE FROM consultation_sessions
-          WHERE advocate_id = ${advocateId} OR request_id IN (
-            SELECT request_id FROM consultation_requests WHERE advocate_id = ${advocateId}
-          )`,
-        sql`DELETE FROM consultation_requests WHERE advocate_id = ${advocateId}`,
+        // Consultations, and what was earned from them, stay on record under the advocate's name
+        sql`DELETE FROM advocate_earnings WHERE retainer_id IN (SELECT retainer_id FROM retainer_clients WHERE advocate_id = ${advocateId})`,
+        sql`UPDATE advocate_earnings SET advocate_id = NULL, description = CONCAT_WS(' · ', description, ${advocateName}::text) WHERE advocate_id = ${advocateId}`,
+        sql`UPDATE consultation_sessions SET advocate_id = NULL, former_advocate = ${advocateName} WHERE advocate_id = ${advocateId}`,
+        sql`UPDATE consultation_requests SET advocate_id = NULL, former_advocate = ${advocateName} WHERE advocate_id = ${advocateId}`,
         sql`DELETE FROM retainer_clients WHERE advocate_id = ${advocateId}`,
         sql`DELETE FROM advocate_reviews WHERE advocate_id = ${advocateId}`,
         sql`DELETE FROM advocate_availability WHERE advocate_id = ${advocateId}`,
         sql`DELETE FROM advocates WHERE advocate_id = ${advocateId}`,
         sql`DELETE FROM users WHERE user_id = ${userId}`,
       ]);
+      } catch (err) {
+        if (err.code !== '22012') throw err;
+        return refuse(await openWork(advocateId));
+      }
 
       let storageWarning = false;
       if (blobUrls.length > 0) {
@@ -398,8 +394,8 @@ module.exports = function (sql) {
 
       res.json({
         message: storageWarning
-          ? 'Advocate and application records deleted, but some stored files could not be removed.'
-          : 'Advocate and linked records deleted successfully.',
+          ? 'Advocate deleted, but some stored files could not be removed.'
+          : 'Advocate deleted. Their past consultations stay on record.',
         storage_warning: storageWarning,
       });
     } catch (err) {

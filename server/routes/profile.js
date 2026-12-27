@@ -160,9 +160,10 @@ module.exports = function (sql) {
 
   // POST /api/profile/password — change own password
   router.post('/password', async (req, res, next) => {
-    const { current_password, new_password } = req.body || {};
+    const current_password = String(req.body?.current_password || '');
+    const new_password = String(req.body?.new_password || '');
     if (!current_password || !new_password) return res.status(400).json({ error: 'Current and new password are required' });
-    if (String(new_password).length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
+    if (new_password.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
     if (current_password === new_password) return res.status(400).json({ error: 'New password must be different' });
     try {
       const rows = await sql`SELECT email, password_hash FROM users WHERE user_id = ${req.user.user_id}`;

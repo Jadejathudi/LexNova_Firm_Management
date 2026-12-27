@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api';
 import { Section } from './ui';
 
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const EMPTY = { target: '', description: '', amount_base: '', due_date: '' };
 
 // Raises a draft invoice for a matter or a filed case. The client sees it once it is sent.
@@ -50,7 +51,7 @@ export default function NewInvoiceForm({ onCreated, onClose }) {
           </div>
           <div className="form-group">
             <label htmlFor="ni-due">Due date</label>
-            <input id="ni-due" type="date" value={form.due_date} onChange={set('due_date')} required />
+            <input id="ni-due" type="date" min={today} value={form.due_date} onChange={set('due_date')} required />
           </div>
         </div>
         {error && <div role="alert" style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}>{error}</div>}

@@ -1,13 +1,12 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { uploadBlob } = require('../lib/blob');
-const multer = require('multer');
+const upload = require('../lib/upload');
 const { authenticateToken } = require('../middleware/auth');
 const { readContent, findChat, notifyChat, clearChatNotifications, newlyRead, unreadByRef } = require('../lib/chat');
 const { requireRole, canAccessLightMatter } = require('../middleware/rbac');
 const { insertWithNumber } = require('../lib/numbering');
-
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const { fail } = require('../lib/errors');
 
 const INELIGIBLE_FOR_CONVERSION = ['tax', 'immigration', 'bench'];
 
@@ -37,6 +36,9 @@ module.exports = function (sql) {
         return res.status(400).json({ error: 'client_id is required' });
       }
 
+      const [client] = await sql`SELECT 1 FROM clients WHERE client_id = ${resolvedClientId}`;
+      if (!client) return res.status(400).json({ error: 'Client not found' });
+
       const matter_id = uuidv4();
 
       const matter_ref = await insertWithNumber(sql, 'matter', (ref) => sql`
@@ -52,8 +54,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ matter_id, matter_ref });
     } catch (err) {
-      console.error('[POST /matters]', err.message);
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -92,7 +93,7 @@ module.exports = function (sql) {
       }
       res.json(rows);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -119,7 +120,7 @@ module.exports = function (sql) {
 
       res.json({ ...rows[0], advocates, unread_count: unread[rows[0].matter_ref] || 0 });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -145,7 +146,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ user_id: userRows[0].user_id, full_name: userRows[0].full_name, role: userRows[0].role });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -159,12 +160,12 @@ module.exports = function (sql) {
       if (rows.length === 0) return res.status(404).json({ error: 'Advocate not found on this matter' });
       res.json({ message: 'Advocate removed' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
-  // PATCH /api/matters/:id
-  router.patch('/:id', authenticateToken, async (req, res) => {
+  // PATCH /api/matters/:id — the people working on it, not the client
+  router.patch('/:id', authenticateToken, requireRole('managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge'), async (req, res) => {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) {
         return res.status(403).json({ error: 'Forbidden' });
@@ -201,7 +202,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Matter updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -254,8 +255,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ case_id, matter_number });
     } catch (err) {
-      console.error('[Convert to case]', err.message);
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -284,7 +284,7 @@ module.exports = function (sql) {
       }
       res.json(notes);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -306,7 +306,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ note_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -326,7 +326,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Note updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -341,7 +341,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Note deleted' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -359,17 +359,17 @@ module.exports = function (sql) {
       `;
       res.json(docs);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
-  router.post('/:id/documents', authenticateToken, upload.single('file'), async (req, res) => {
+  router.post('/:id/documents', authenticateToken, upload, async (req, res) => {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) return res.status(403).json({ error: 'Forbidden' });
       if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
       const { originalname, buffer, size } = req.file;
-      const blobName = `matters/${req.params.id}/${Date.now()}_${originalname}`;
+      const blobName = `matters/${req.params.id}/${Date.now()}_${originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 
       const blob = await uploadBlob(blobName, buffer, { contentType: req.file.mimetype });
 
@@ -403,7 +403,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Document deleted' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -426,7 +426,7 @@ module.exports = function (sql) {
 
       res.json(msgs);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -448,7 +448,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ message_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

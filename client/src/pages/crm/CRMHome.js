@@ -7,12 +7,6 @@ import CRMDashboardPage from './CRMDashboardPage';
 import Icon from '../../components/Icon';
 
 const inr = (n) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
-const inrShort = (n) => {
-  const v = Number(n) || 0;
-  if (v >= 100000) return `₹${(v / 100000).toFixed(1)}L`;
-  if (v >= 1000) return `₹${(v / 1000).toFixed(1)}K`;
-  return `₹${Math.round(v)}`;
-};
 const todayStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -46,10 +40,9 @@ function BillingHome({ user }) {
 
   const list = invoices || [];
   const sum = (rows) => rows.reduce((s, i) => s + (Number(i.total_amount) || 0), 0);
-  const today = todayStr();
-  const paid = list.filter((i) => i.status === 'paid');
+  const paid =list.filter((i) => i.status === 'paid');
   const outstanding = list.filter((i) => ['sent', 'overdue'].includes(i.status));
-  const overdue = list.filter((i) => i.status === 'overdue' || (i.status === 'sent' && i.due_date && String(i.due_date).slice(0, 10) < today));
+  const overdue = list.filter((i) => i.status === 'overdue');
   const drafts = list.filter((i) => i.status === 'draft');
   const dueSoon = outstanding
     .filter((i) => i.due_date)
@@ -61,8 +54,8 @@ function BillingHome({ user }) {
       <Hero user={user} subtitle={invoices ? `${outstanding.length} invoice${outstanding.length === 1 ? '' : 's'} awaiting payment, ${drafts.length} draft${drafts.length === 1 ? '' : 's'} to send.` : 'Loading your billing summary…'} />
       {error && <ErrorCard text={`Could not load invoices: ${error}`} />}
       <div className="ui-stat-grid">
-        <StatTile label="Collected" value={invoices ? sum(paid) : null} format={inrShort} icon="💰" tone="ok" hint={`${paid.length} paid`} delay={0} onClick={() => navigate('/crm/finance')} />
-        <StatTile label="Outstanding" value={invoices ? sum(outstanding) : null} format={inrShort} icon="⏳" hint={`${outstanding.length} sent`} delay={60} onClick={() => navigate('/crm/finance')} />
+        <StatTile label="Collected" value={invoices ? sum(paid) : null} format={inr} icon="💰" tone="ok" hint={`${paid.length} paid`} delay={0} onClick={() => navigate('/crm/finance')} />
+        <StatTile label="Outstanding" value={invoices ? sum(outstanding) : null} format={inr} icon="⏳" hint={`${outstanding.length} sent`} delay={60} onClick={() => navigate('/crm/finance')} />
         <StatTile label="Overdue" value={invoices ? overdue.length : null} icon="⚠" tone={overdue.length ? 'danger' : 'blue'} hint={invoices ? inr(sum(overdue)) : undefined} delay={120} onClick={() => navigate('/crm/finance')} />
         <StatTile label="Drafts" value={invoices ? drafts.length : null} icon="📝" tone="warn" hint="Ready to send" delay={180} onClick={() => navigate('/crm/finance')} />
       </div>

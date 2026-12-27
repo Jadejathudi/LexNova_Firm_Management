@@ -6,6 +6,8 @@ const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { OFFERED_TIMES, todayInIndia, startsAt, isRealDate, workingHours, fits, toMinutes, lockAdvocate } = require('../lib/slots');
 const { photoLink, sendPhoto } = require('../lib/photos');
+const { fail } = require('../lib/errors');
+const { shareable } = require('../lib/cors');
 
 // What anyone may see. Never the login email, phone or user id.
 const PUBLIC_PROFILE = `a.advocate_id, u.full_name, a.bar_number, a.experience_years, a.specializations, a.state, a.city, a.bio,
@@ -36,6 +38,7 @@ module.exports = function (sql) {
       query += ' ORDER BY a.rating DESC, a.review_count DESC';
 
       const advocates = await sql(query, params);
+      shareable(req, res);
       res.json(advocates.map(toProfile));
     } catch (err) {
       console.error('Error fetching advocates:', err);
@@ -110,8 +113,7 @@ module.exports = function (sql) {
         slots,
       });
     } catch (err) {
-      console.error('Error fetching available slots:', err);
-      res.status(500).json({ error: 'Failed to fetch available slots', detail: err.message });
+      fail(res, err);
     }
   });
 
@@ -248,6 +250,7 @@ module.exports = function (sql) {
     if (!full_name || !email || !phone || !password || !bar_number || !experience_years || !state || !city) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
+    if (String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
 
     try {
       const dupUser = await sql`SELECT user_id FROM users WHERE email = ${email} OR phone = ${phone}`;
@@ -258,7 +261,7 @@ module.exports = function (sql) {
 
       const user_id = uuidv4();
       const advocate_id = uuidv4();
-      const password_hash = bcrypt.hashSync(password, 10);
+      const password_hash = bcrypt.hashSync(String(password), 10);
       const advocateRole = role || 'senior_advocate';
 
       await sql`

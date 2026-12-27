@@ -1,4 +1,5 @@
 const express = require('express');
+const { shareable } = require('../lib/cors');
 const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
@@ -170,9 +171,11 @@ module.exports = function (sql) {
       if (area && area !== 'all') { query += ` AND areas ILIKE $${idx++}`; params.push(`%${area}%`); }
       query += ` ORDER BY CASE tier WHEN 'hc' THEN 1 WHEN 'district' THEN 2 WHEN 'senior' THEN 3 WHEN 'junior' THEN 4 END, name`;
 
-      const judges = await sql(query, params);
-      const monthYear = currentMonthYear();
-      const slotRows = await sql`SELECT judge_id, slots_booked FROM bench_judge_slots WHERE month_year = ${monthYear}`;
+      const [judges, slotRows] = await Promise.all([
+        sql(query, params),
+        sql`SELECT judge_id, slots_booked FROM bench_judge_slots WHERE month_year = ${currentMonthYear()}`,
+      ]);
+      shareable(req, res);
       const slotMap = {};
       slotRows.forEach(r => { slotMap[r.judge_id] = r.slots_booked; });
 
@@ -186,11 +189,11 @@ module.exports = function (sql) {
   // ── GET /judges/:id ────────────────────────────────────────────
   router.get('/judges/:id', async (req, res) => {
     try {
-      const rows = await sql(`SELECT ${JUDGE_PROFILE} FROM bench_judges j WHERE judge_id = $1 AND is_active = 1`, [req.params.id]);
+      const [rows, slotRows] = await Promise.all([
+        sql(`SELECT ${JUDGE_PROFILE} FROM bench_judges j WHERE judge_id = $1 AND is_active = 1`, [req.params.id]),
+        sql`SELECT slots_booked FROM bench_judge_slots WHERE judge_id = ${req.params.id} AND month_year = ${currentMonthYear()}`,
+      ]);
       if (!rows.length) return res.status(404).json({ error: 'Judge not found' });
-
-      const monthYear = currentMonthYear();
-      const slotRows = await sql`SELECT slots_booked FROM bench_judge_slots WHERE judge_id = ${req.params.id} AND month_year = ${monthYear}`;
       const slotsBooked = slotRows[0]?.slots_booked || 0;
 
       res.json(parseJudge(rows[0], slotsBooked));

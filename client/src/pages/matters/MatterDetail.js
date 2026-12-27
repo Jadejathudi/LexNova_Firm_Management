@@ -387,7 +387,7 @@ export default function MatterDetail() {
             <label style={{ padding: '8px 16px', borderRadius: 8, background: GOLD, color: NAVY,
               fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'inline-block' }}>
               {uploading ? 'Uploading…' : '+ Upload'}
-              <input type="file" style={{ display: 'none' }} onChange={handleFileUpload} disabled={uploading} />
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" style={{ display: 'none' }} onChange={handleFileUpload} disabled={uploading} />
             </label>
           </div>
           {documents.length === 0 ? (

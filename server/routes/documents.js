@@ -1,28 +1,13 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
-const multer = require('multer');
 const { del } = require('@vercel/blob');
 const { uploadBlob } = require('../lib/blob');
+const upload = require('../lib/upload');
 const { authenticateToken } = require('../middleware/auth');
 const { canAccessMatter } = require('../middleware/rbac');
+const { fail } = require('../lib/errors');
 
 const CAN_UPLOAD_ROLES = ['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate'];
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    const allowed = [
-      'application/pdf',
-      'image/jpeg',
-      'image/png',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
-    allowed.includes(file.mimetype)
-      ? cb(null, true)
-      : cb(new Error('File type not allowed. Supported: PDF, JPG, PNG, DOCX'));
-  },
-});
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -52,7 +37,7 @@ module.exports = function (sql) {
 
       res.json(docs);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -92,12 +77,12 @@ module.exports = function (sql) {
 
       res.json(docs);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
   // POST /api/documents/upload
-  router.post('/upload', authenticateToken, upload.single('file'), async (req, res) => {
+  router.post('/upload', authenticateToken, upload, async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
     if (!CAN_UPLOAD_ROLES.includes(req.user.role)) {
@@ -155,7 +140,7 @@ module.exports = function (sql) {
 
       res.redirect(doc.stored_path);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -186,7 +171,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Document deleted' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

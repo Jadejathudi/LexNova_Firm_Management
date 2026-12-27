@@ -8,7 +8,7 @@
     "dev": "node index.js",
     "vercel-build": "node db/migrate.js",
     "migrate": "node db/migrate.js",
-    "seed": "node db/setup.js",
+    "setup":"node db/setup.js",
     "migrate:bench-judge-photo": "node db/migrate-bench-judge-photo.js",
     "migrate:email-verification": "node db/migrate-email-verification.js",
     "migrate:upi-payments": "node db/migrate-upi-payments.js"

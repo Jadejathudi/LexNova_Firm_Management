@@ -42,7 +42,7 @@ export default function CRMDashboard() {
         <StatTile label="Active Matters" value={data.stats.active_matters} icon="📁" delay={0} onClick={() => navigate('/crm/matters')} />
         <StatTile label="Hearings This Week" value={data.stats.hearings_this_week} icon="⚖" delay={60} onClick={() => navigate('/crm/cases')} />
         <StatTile label="Overdue Invoices" value={data.stats.overdue_invoices} icon="⚠" tone={data.stats.overdue_invoices > 0 ? 'danger' : 'blue'} delay={120} onClick={isPartner ? () => navigate('/crm/finance') : undefined} />
-        <StatTile label="Total Revenue" value={Number(data.stats.total_revenue) || 0} icon="💰" tone="ok" format={(n) => `₹${(n / 100000).toFixed(1)}L`} delay={180} onClick={isPartner ? () => navigate('/crm/finance') : undefined} />
+        <StatTile label="Total Revenue" value={Number(data.stats.total_revenue) || 0} icon="💰" tone="ok" format={(n) => `₹${Math.round(n).toLocaleString('en-IN')}`} delay={180} onClick={isPartner ? () => navigate('/crm/finance') : undefined} />
       </div>
 
       <div className="ui-quick-grid">

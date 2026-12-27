@@ -6,6 +6,7 @@ const createCodes = require('../lib/codes');
 const createLimits = require('../lib/limits');
 const { looksValid } = require('../lib/email');
 const { notifyWelcome, notifyPasswordChanged } = require('../lib/notify');
+const { fail } = require('../lib/errors');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -30,9 +31,8 @@ module.exports = function (sql) {
     if (!full_name || !email || !phone || !password) {
       return res.status(400).json({ error: 'All fields are required' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
+    if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: 'Phone must be 10 digits' });
+    if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
     if (!(await looksValid(email))) {
       return res.status(400).json({ error: createCodes.INVALID_EMAIL });
     }
@@ -123,7 +123,7 @@ module.exports = function (sql) {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
 
-      if (!bcrypt.compareSync(password, user.password_hash)) {
+      if (!bcrypt.compareSync(String(password), user.password_hash)) {
         console.log('[LOGIN] Password mismatch for user:', email);
         return res.status(401).json({ error: 'Invalid credentials' });
       }
@@ -137,7 +137,7 @@ module.exports = function (sql) {
       res.json({ token, user_id: user.user_id, role: user.role, full_name: user.full_name });
     } catch (err) {
       if (err instanceof createLimits.LimitError) return res.status(err.status).json({ error: `${err.message} You can also reset your password.` });
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -147,7 +147,7 @@ module.exports = function (sql) {
       await sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, ip_address) VALUES (${uuidv4()}, ${req.user.user_id}, 'LOGOUT', 'user', ${req.ip})`;
       res.json({ message: 'Logged out successfully' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -158,7 +158,7 @@ module.exports = function (sql) {
       if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
       res.json(rows[0]);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

@@ -120,10 +120,13 @@ ClearCase is a comprehensive legal services platform designed to connect clients
    npm install
    ```
 
-4. **Setup database**
+4. **Set up the database**
+
+   Create `server/.env` with `DATABASE_URL` and `JWT_SECRET`, then:
    ```bash
    cd ../server
    npm run setup
+   npm run migrate
    ```
 
 5. **Start the development servers**
@@ -142,26 +145,13 @@ ClearCase is a comprehensive legal services platform designed to connect clients
 
 6. **Access the application**
    - Client app: http://localhost:3000
-   - Server API: http://localhost:5000
+   - Server API: http://localhost:5001
 
-### Default Users
+### First Account
 
-After setup, the following test accounts are available:
+Sign up in the app, then set that account's `role` to `managing_partner` in the `users` table. The managing partner adds the rest of the team in the app.
 
-**Management**
-- Managing Partner: prashanth@clearcase.in / password123
-
-**Advocates**
-- Senior Advocate: meera@clearcase.in / password123
-- Junior Advocate: suresh@clearcase.in / password123
-
-**Staff**
-- Billing: billing@clearcase.in / password123
-- Reception: reception@clearcase.in / password123
-
-**Clients**
-- Client: rahul@example.com / password123
-- Client: sneha@example.com / password123
+Never commit database backups or passwords.
 
 ## API Documentation
 
@@ -190,7 +180,8 @@ A client's consultation or Urgent Help request waits in `booking_orders` until i
 - `GET /api/payments`, `PATCH /api/payments/:id` - Reported payments; mark received or not received (managing partner, billing)
 - `GET /api/payments/refunds`, `PATCH /api/payments/refunds/:id` - Refunds for cancelled consultations; record that one was sent (managing partner, billing)
 - `GET /api/invoices/:id/pdf` - Download an invoice
-- `POST /api/invoices` - Raise an invoice for a case (`matter_id`) or a matter (`light_matter_id`). No GST is added for now
+- `POST /api/invoices` - Raise an invoice for a case (`matter_id`) or a matter (`light_matter_id`). No GST is added for now. The due date can't be in the past
+- `PATCH /api/invoices/:id/status` - Send, mark paid or waive. A paid invoice stays paid; unpaid ones become overdue the day after their due date
 
 ### Client Endpoints
 - `GET /api/matters` - Get user's matters
@@ -213,6 +204,12 @@ Bookings must fall in the advocate's working hours (`server/lib/slots.js`). An a
 - `GET /api/crm/clients` - Get all clients
 - `GET /api/crm/team` - Get team members
 - `GET /api/crm/finance` - Get financial data
+
+## Allowed Websites
+
+Only ClearCase's own addresses can use the API from a browser (`server/lib/cors.js`): `CLIENT_URL`, clearcase.in, the client's Vercel addresses, and localhost on your own computer. Add others in `ALLOWED_ORIGINS`, separated by commas. If `CLIENT_URL` is not set, every website is allowed.
+
+The server runs in Singapore (`regions` in `server/vercel.json`), to be near the database. Vercel keeps the public advocate and judge lists for a minute, so a change can take a moment to show to visitors.
 
 ## Database Updates
 

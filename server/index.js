@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const { sql } = require('./db/client');
+const { inputError } = require('./lib/errors');
 
 const app = express();
 app.disable('x-powered-by');
@@ -12,14 +13,7 @@ const PORT = process.env.PORT || 5001;
 // Give auth middleware access to sql so it can validate tokens against live users
 require('./middleware/auth').setDb(sql);
 
-// CORS headers on every response (OPTIONS is handled at Vercel routing layer)
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-  if (req.method === 'OPTIONS') return res.status(204).end();
-  next();
-});
+app.use(require('./lib/cors'));
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
@@ -49,7 +43,8 @@ app.get('/api/health', async (req, res) => {
     await sql`SELECT 1`;
     res.json({ status: 'ok', db: 'neon', timestamp: new Date().toISOString() });
   } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
+    console.error('[HEALTH]', err);
+    res.status(500).json({ status: 'error' });
   }
 });
 
@@ -65,7 +60,9 @@ app.use('/api', (req, res) => {
 app.use((err, req, res, next) => {
   let status = err.status || err.statusCode || 500;
   let message = 'Something went wrong. Please try again.';
-  if (err.type === 'entity.parse.failed') { status = 400; message = 'Request body is not valid JSON'; }
+  const badInput = inputError(err);
+  if (badInput) ({ status, message } = badInput);
+  else if (err.type === 'entity.parse.failed') { status = 400; message = 'Request body is not valid JSON'; }
   else if (err.type === 'entity.too.large') { status = 413; message = 'Request body is too large'; }
   else if (err.name === 'MulterError') { status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400; message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large' : err.message; }
   else if (err.message && err.message.startsWith('File type not allowed')) { status = 400; message = err.message; }

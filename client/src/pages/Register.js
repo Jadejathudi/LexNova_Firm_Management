@@ -46,7 +46,7 @@ export default function Register() {
     e.preventDefault();
     setError('');
     if (form.password !== form.confirm) return setError('Passwords do not match');
-    if (form.password.length < 6) return setError('Password must be at least 6 characters');
+    if (form.password.length < 8) return setError('Password must be at least 8 characters');
     if (!/^\d{10}$/.test(form.phone)) return setError('Phone must be 10 digits');
 
     setLoading(true);
@@ -102,7 +102,7 @@ export default function Register() {
           </div>
           <div className="form-group">
             <label>Password *</label>
-            <input type="password" placeholder="Min 6 characters" value={form.password} onChange={e => update('password', e.target.value)} required />
+            <input type="password" placeholder="Min 8 characters" value={form.password} onChange={e => update('password', e.target.value)} required />
           </div>
           <div className="form-group">
             <label>Confirm Password *</label>

@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { canAccessMatter } = require('../middleware/rbac');
 const { readContent, findChat, notifyChat, clearChatNotifications, newlyRead, unreadByRef } = require('../lib/chat');
+const { fail } = require('../lib/errors');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -14,7 +15,7 @@ module.exports = function (sql) {
       const by_ref = await unreadByRef(sql, req.user.user_id);
       res.json({ unread: Object.values(by_ref).reduce((sum, n) => sum + n, 0), by_ref });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -43,7 +44,7 @@ module.exports = function (sql) {
 
       res.json(messages);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -68,7 +69,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ message_id, sent_at: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

@@ -3,6 +3,7 @@ const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessMatter } = require('../middleware/rbac');
 const { notify, formatWhen } = require('../lib/notify');
+const { fail } = require('../lib/errors');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -26,7 +27,7 @@ module.exports = function (sql) {
       const hearings = await sql`SELECT * FROM hearings WHERE matter_id = ${req.params.matterId} ORDER BY hearing_date ASC`;
       res.json(hearings);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -72,7 +73,7 @@ module.exports = function (sql) {
       }
       res.json(hearings);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -100,7 +101,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ hearing_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -135,7 +136,7 @@ module.exports = function (sql) {
       }
       res.json({ message: 'Hearing updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

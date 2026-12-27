@@ -1,5 +1,6 @@
 const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
+const { fail } = require('../lib/errors');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -36,7 +37,7 @@ module.exports = function (sql) {
       }
       return res.status(403).json({ error: 'Forbidden' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -71,7 +72,7 @@ module.exports = function (sql) {
       }
       return res.status(403).json({ error: 'Forbidden' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

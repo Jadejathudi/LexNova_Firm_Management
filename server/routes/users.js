@@ -2,6 +2,7 @@ const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { addLinks } = require('../lib/notificationLinks');
+const { fail } = require('../lib/errors');
 
 function toStringList(value) {
   if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean);
@@ -42,7 +43,7 @@ module.exports = function (sql) {
       `;
       res.json(users);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -66,7 +67,7 @@ module.exports = function (sql) {
 
       res.json(result);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -177,7 +178,7 @@ module.exports = function (sql) {
       `;
       res.json({ count: Number(rows[0].c), messages: Number(rows[0].messages) });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -190,7 +191,7 @@ module.exports = function (sql) {
       `;
       res.json(await addLinks(sql, req.user.role, notifications));
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -200,7 +201,7 @@ module.exports = function (sql) {
       await sql`UPDATE notifications SET is_read = 1 WHERE user_id = ${req.user.user_id} AND is_read = 0`;
       res.json({ message: 'All marked as read' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -210,7 +211,7 @@ module.exports = function (sql) {
       await sql`UPDATE notifications SET is_read = 1 WHERE notification_id = ${req.params.id} AND user_id = ${req.user.user_id}`;
       res.json({ message: 'Marked as read' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

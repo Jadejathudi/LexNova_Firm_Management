@@ -170,8 +170,7 @@ async function setupBench() {
     const userId = uuidv4();
     const email = `judge.${j.initials.toLowerCase()}@clearcase.legal`;
     const phone = `+91${Math.floor(Math.random() * 9000000000) + 1000000000}`;
-    const defaultPassword = 'password123'; // Dev default — consistent with other seeded accounts
-    const passwordHash = bcrypt.hashSync(defaultPassword, 10);
+    const passwordHash = bcrypt.hashSync(uuidv4(), 10); // nobody knows it: each judge sets one with "Forgot password"
 
     await sql`
       INSERT INTO users (user_id, full_name, email, phone, role, password_hash, is_active)

@@ -4,8 +4,11 @@ const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessMatter } = require('../middleware/rbac');
 const { insertWithNumber } = require('../lib/numbering');
 const { notify } = require('../lib/notify');
+const { fail } = require('../lib/errors');
 
 const STATUS_LABELS = { intake: 'Intake', active: 'Active', hearing_pending: 'Hearing Pending', awaiting_docs: 'Awaiting Documents', judgment: 'Judgment', closed: 'Closed' };
+const CASE_TYPES = ['criminal', 'civil', 'corporate', 'family', 'real_estate', 'arbitration'];
+const URGENCIES = ['standard', 'urgent', 'critical'];
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -79,7 +82,7 @@ module.exports = function (sql) {
 
       res.json(cases);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -112,7 +115,7 @@ module.exports = function (sql) {
 
       res.json({ ...matter, advocates });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -123,9 +126,14 @@ module.exports = function (sql) {
     if (!client_id || !matter_type || !title) {
       return res.status(400).json({ error: 'client_id, matter_type, and title are required' });
     }
+    if (!CASE_TYPES.includes(matter_type)) return res.status(400).json({ error: 'Choose a valid case type' });
+    if (urgency && !URGENCIES.includes(urgency)) return res.status(400).json({ error: 'Choose a valid urgency' });
 
     const matter_id = uuidv4();
     try {
+      const [client] = await sql`SELECT 1 FROM clients WHERE client_id = ${client_id}`;
+      if (!client) return res.status(400).json({ error: 'Client not found' });
+
       const matter_number = await insertWithNumber(sql, 'case', (number) => sql`
         INSERT INTO cases (matter_id, matter_number, client_id, matter_type, title, description, status, court_name, opposing_party, urgency)
         VALUES (${matter_id}, ${number}, ${client_id}, ${matter_type}, ${title}, ${description || null}, 'intake', ${court_name || null}, ${opposing_party || null}, ${urgency || 'standard'})
@@ -140,8 +148,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ matter_id, matter_number });
     } catch (err) {
-      console.error('[Create case]', err.message);
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -197,8 +204,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Case updated successfully' });
     } catch (err) {
-      console.error('[PATCH case] error:', err.message);
-      res.status(500).json({ error: 'Failed to update case: ' + err.message });
+      fail(res, err);
     }
   });
 
@@ -222,7 +228,7 @@ module.exports = function (sql) {
       await notifyStatus(req.params.id, req.user.user_id, before?.status, status);
       res.json({ message: 'Status updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -235,7 +241,7 @@ module.exports = function (sql) {
       const hearings = await sql`SELECT * FROM hearings WHERE matter_id = ${req.params.id} ORDER BY hearing_date ASC`;
       res.json(hearings);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -263,7 +269,7 @@ module.exports = function (sql) {
       await sql`INSERT INTO matter_assignments (assignment_id, matter_id, advocate_id, role_on_matter, assigned_by) VALUES (${assignment_id}, ${req.params.id}, ${advocate_id}, ${role_on_matter}, ${req.user.user_id})`;
       res.status(201).json({ assignment_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

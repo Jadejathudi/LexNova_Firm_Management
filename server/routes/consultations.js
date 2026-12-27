@@ -12,6 +12,7 @@ const { futureSlot, whyClosed, isSlotAvailable } = require('../lib/slots');
 const createBookings = require('../lib/bookings');
 const createSessions = require('../lib/sessions');
 const { joinCall } = require('../lib/video');
+const { fail } = require('../lib/errors');
 
 const { DESK_ROLES, consultationStatements, bookedMessage } = createBookings;
 const MAX_TEXT = 2000;
@@ -299,7 +300,7 @@ module.exports = function (sql) {
       await notifyBooked(session, request?.user_id);
       res.status(201).json({ ...session, message: 'Session created successfully' });
     } catch (err) {
-      res.status(500).json({ error: err.message || 'Failed to create session' });
+      fail(res, err);
     }
   });
 

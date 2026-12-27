@@ -1,6 +1,8 @@
 const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
+const markOverdue = require('../lib/overdue');
+const { fail } = require('../lib/errors');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -8,6 +10,7 @@ module.exports = function (sql) {
   // GET /api/dashboard
   router.get('/', authenticateToken, requireRole('managing_partner', 'advisor'), async (req, res) => {
     try {
+      await markOverdue(sql);
       const [amRows, hwRows, oiRows, rmRows, trRows, tcRows, tconRows] = await Promise.all([
         sql`SELECT COUNT(*) as c FROM cases WHERE status != 'closed'`,
         sql`SELECT COUNT(*) as c FROM hearings WHERE hearing_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days'`,
@@ -55,7 +58,7 @@ module.exports = function (sql) {
         stale_matters: staleMatters,
       });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -123,10 +126,8 @@ module.exports = function (sql) {
         sql`SELECT * FROM invoices WHERE client_id = ${client.client_id} AND status IN ('sent', 'overdue') ORDER BY due_date ASC`,
         sql`
           SELECT m.matter_id, m.matter_ref, m.matter_type, m.title, m.status, m.created_at,
-                 u.full_name as advocate_name
+                 (SELECT string_agg(u.full_name, ', ' ORDER BY ma.access_granted_at) FROM matter_advocates ma JOIN users u ON u.user_id = ma.advocate_id WHERE ma.matter_id = m.matter_id) as advocate_name
           FROM matters m
-          LEFT JOIN matter_advocates ma ON m.matter_id = ma.matter_id
-          LEFT JOIN users u ON ma.advocate_id = u.user_id
           WHERE m.user_id = ${req.user.user_id} AND m.status NOT IN ('closed')
           ORDER BY m.created_at DESC LIMIT 5
         `,
@@ -143,8 +144,7 @@ module.exports = function (sql) {
         light_matters: lightMatters,
       });
     } catch (err) {
-      console.error('Error fetching client dashboard:', err);
-      res.status(500).json({ error: 'Failed to load dashboard: ' + err.message });
+      fail(res, err);
     }
   });
 
@@ -154,7 +154,7 @@ module.exports = function (sql) {
       const consultations = await sql`SELECT * FROM consultations ORDER BY created_at DESC`;
       res.json(consultations);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -234,7 +234,7 @@ module.exports = function (sql) {
         retainer_clients:      retainerClients,
       });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

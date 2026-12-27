@@ -63,15 +63,15 @@ export default function CRMFinance() {
 
       <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-value" style={{ color: '#22C55E' }}>₹{(totalPaid / 1000).toFixed(0)}K</div>
+          <div className="stat-value" style={{ color: '#22C55E' }}>{inr(totalPaid)}</div>
           <div className="stat-label">Total Received</div>
         </div>
         <div className="stat-card">
-          <div className="stat-value" style={{ color: '#F59E0B' }}>₹{(totalPending / 1000).toFixed(0)}K</div>
+          <div className="stat-value" style={{ color: '#F59E0B' }}>{inr(totalPending)}</div>
           <div className="stat-label">Pending</div>
         </div>
         <div className="stat-card">
-          <div className="stat-value" style={{ color: '#EF4444' }}>₹{(totalOverdue / 1000).toFixed(0)}K</div>
+          <div className="stat-value" style={{ color: '#EF4444' }}>{inr(totalOverdue)}</div>
           <div className="stat-label">Overdue</div>
         </div>
         <div className="stat-card">

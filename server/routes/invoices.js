@@ -6,8 +6,20 @@ const { insertWithNumber } = require('../lib/numbering');
 const { notify } = require('../lib/notify');
 const { loadSettings, issuedBy } = require('../lib/paymentSettings');
 const { findInvoice, invoicePdf, invoiceAttachment } = require('../lib/invoicePdf');
+const markOverdue = require('../lib/overdue');
+const { isRealDate, todayInIndia } = require('../lib/slots');
+const { fail } = require('../lib/errors');
 
 // An invoice belongs to a filed case (matter_id), a matter (light_matter_id), or both once the matter is a case
+
+// What an invoice can become. A paid one stays paid: money sent back is recorded as a refund.
+const NEXT_STATUS = {
+  draft: ['sent', 'paid', 'waived'],
+  sent: ['draft', 'paid', 'waived'],
+  overdue: ['paid', 'waived'],
+  waived: ['draft'],
+  paid: [],
+};
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -15,6 +27,7 @@ module.exports = function (sql) {
   // GET /api/invoices
   router.get('/', authenticateToken, async (req, res) => {
     try {
+      await markOverdue(sql);
       let invoices;
       if (req.user.role === 'managing_partner' || req.user.role === 'billing') {
         invoices = await sql`
@@ -52,7 +65,7 @@ module.exports = function (sql) {
       }
       res.json(invoices);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -103,7 +116,8 @@ module.exports = function (sql) {
     if (!Number.isFinite(base) || base <= 0) return res.status(400).json({ error: 'amount_base must be a positive number' });
     const validBillingTypes = ['per_case', 'milestone', 'retainer', 'flat_fee'];
     if (billing_type && !validBillingTypes.includes(billing_type)) return res.status(400).json({ error: 'Invalid billing_type' });
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(due_date)) return res.status(400).json({ error: 'due_date must be YYYY-MM-DD' });
+    if (!isRealDate(due_date)) return res.status(400).json({ error: 'Choose a real due date' });
+    if (due_date < todayInIndia()) return res.status(400).json({ error: 'The due date cannot be in the past' });
 
     // No GST for now. Older invoices keep the GST they were raised with.
     const gst_amount = 0;
@@ -127,27 +141,25 @@ module.exports = function (sql) {
       `);
       res.status(201).json({ invoice_id, invoice_number, total_amount });
     } catch (err) {
-      console.error('[Create invoice]', err.message);
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
   // PATCH /api/invoices/:id/status
   router.patch('/:id/status', authenticateToken, requireRole('managing_partner', 'billing'), async (req, res) => {
     const { status } = req.body;
-    const validStatuses = ['draft', 'sent', 'paid', 'overdue', 'waived'];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ error: 'Invalid status' });
-    }
+    const from = Object.keys(NEXT_STATUS).filter(s => NEXT_STATUS[s].includes(status));
+    if (from.length === 0) return res.status(400).json({ error: 'Invalid status' });
 
     try {
-      let rows;
-      if (status === 'paid') {
-        rows = await sql`UPDATE invoices SET status = ${status}, paid_at = NOW() WHERE invoice_id = ${req.params.id} RETURNING *`;
-      } else {
-        rows = await sql`UPDATE invoices SET status = ${status} WHERE invoice_id = ${req.params.id} RETURNING *`;
+      const rows = await sql`
+        UPDATE invoices SET status = ${status}, paid_at = CASE WHEN ${status === 'paid'} THEN NOW() ELSE paid_at END
+        WHERE invoice_id = ${req.params.id} AND status = ANY(${from}) RETURNING *`;
+      if (rows.length === 0) {
+        const [invoice] = await sql`SELECT status FROM invoices WHERE invoice_id = ${req.params.id}`;
+        if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+        return res.status(409).json({ error: `This invoice is ${invoice.status}, so it can't be changed to ${status}` });
       }
-      if (rows.length === 0) return res.status(404).json({ error: 'Invoice not found' });
 
       if (status === 'sent') {
         const invoice = rows[0];
@@ -158,7 +170,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Invoice status updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

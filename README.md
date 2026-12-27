@@ -207,7 +207,7 @@ Bookings must fall in the advocate's working hours (`server/lib/slots.js`). An a
 
 ## Allowed Websites
 
-Only ClearCase's own addresses can use the API from a browser (`server/lib/cors.js`): `CLIENT_URL`, clearcase.in, the client's Vercel addresses, and localhost on your own computer. Add others in `ALLOWED_ORIGINS`, separated by commas. If `CLIENT_URL` is not set, every website is allowed.
+Only ClearCase's own addresses can use the API from a browser (`server/lib/cors.js`): `CLIENT_URL`, clearcase.in, the client's Vercel addresses, and localhost on your own computer. Add others in `ALLOWED_ORIGINS`, separated by commas.
 
 The server runs in Singapore (`regions` in `server/vercel.json`), to be near the database. Vercel keeps the public advocate and judge lists for a minute, so a change can take a moment to show to visitors.
 

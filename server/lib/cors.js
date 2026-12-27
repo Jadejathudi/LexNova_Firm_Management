@@ -1,5 +1,5 @@
-// Which websites may use the API from a browser: ClearCase's own addresses, and any listed in
-// ALLOWED_ORIGINS (separated by commas). While CLIENT_URL is not set, every website may, as before.
+// Which websites may use the API from a browser: ClearCase's own addresses, CLIENT_URL, and any
+// listed in ALLOWED_ORIGINS (separated by commas)
 const OWN = [
   /^https:\/\/(www\.)?clearcase\.in$/,
   /^https:\/\/lex-nova-firm-management-client\.vercel\.app$/,
@@ -11,8 +11,7 @@ const originOf = (address) => { try { return new URL(address.trim()).origin; } c
 
 function isAllowed(origin) {
   const { CLIENT_URL, ALLOWED_ORIGINS, VERCEL } = process.env;
-  if (!CLIENT_URL) return true;
-  const listed = [CLIENT_URL, ...(ALLOWED_ORIGINS || '').split(',')].map(originOf);
+  const listed = [CLIENT_URL || '', ...(ALLOWED_ORIGINS || '').split(',')].map(originOf);
   return listed.includes(origin) || OWN.some(re => re.test(origin)) || (!VERCEL && LOCAL.test(origin));
 }
 

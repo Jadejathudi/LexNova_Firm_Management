@@ -171,11 +171,12 @@ Clients pay the firm's own UPI ID, number or QR code, then enter the reference n
 
 A client's consultation or Urgent Help request waits in `booking_orders` until its payment is confirmed. Confirming creates the booking, its matter and a paid invoice, and sends the client one email with the invoice attached (`server/lib/bookings.js`). Staff book without paying.
 
-A booking is `awaiting_payment` for 30 minutes while its time is held, `checking` once the client enters the transaction number, then `confirmed` or `failed`. It fails when no number arrives in time, the client says the payment did not work, or staff do not find the money. The time is then free again and the client is told by email and in the app. A client who did pay can still enter the number on a failed booking. Bookings that ran out of time are failed within about a minute of any request to the server, and by the daily reminders job.
+A booking is `awaiting_payment` for 5 minutes, `checking` for up to 1 hour once the client enters the transaction number, then `confirmed` or `failed`. Nobody else can book its time while it is being paid or checked. It fails when no number arrives in time, the client says the payment did not work, or staff do not find the money or do not check within the hour. An unchecked payment stays on the list: staff can still confirm it, or the client can enter the same number on a new booking. The time is then free again and the client is told by email and in the app. A client who did pay can still enter the number on a failed booking. Bookings that ran out of time are failed within about a minute of any request to the server, and by the daily reminders job.
 
 UPI payments are on by default and use the firm's details in `server/lib/paymentSettings.js` until the managing partner saves others on their profile. There they also choose which roles can check payments (billing at first), the messages clients see about when we get back to them, and the advocate on call. Urgent Help alerts go to the managing partner and the advocate on call, in the app only.
 
 - `GET /api/payments/fees` - Consultation and Urgent Help fees, and the messages to clients (public)
+- `GET /api/payments/pay-to` - UPI details behind the Pay icon in the signed-in top bar (display only)
 - `GET`, `PUT /api/payments/settings` - UPI details, fees, messages, roles that check payments, advocate on call, and the name and address on invoices (managing partner)
 - `POST /api/consultations/requests`, `POST /api/consultations/urgent` - Ask for a booking; returns `order_id` to pay for (client)
 - `GET`, `POST /api/payments/order/:id` - Booking and UPI details; report a payment (client)

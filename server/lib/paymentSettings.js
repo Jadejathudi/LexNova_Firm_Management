@@ -6,7 +6,7 @@ const FIRM = { payee_name: 'Clear Case Advisory Private Limited', upi_id: '97018
 // What clients are told once they have entered their transaction number
 const MESSAGES = {
   urgent_message: 'Our team will get back to you within 10 minutes.',
-  booking_message: 'Our team will get back to you within 12 hours of your booking.',
+  booking_message: 'We check your payment and confirm your booking within 1 hour.',
 };
 
 // Roles the managing partner can let check payments. The managing partner always can.

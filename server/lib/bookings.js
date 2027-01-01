@@ -1,21 +1,24 @@
 // Bookings clients pay for. A client's request waits in booking_orders:
-//   awaiting_payment  the client has 30 minutes to pay and enter the transaction number
-//   checking          staff are looking for the payment
+//   awaiting_payment  the client has 5 minutes to pay and enter the transaction number
+//   checking          staff have an hour (review_until) to find the payment
 //   confirmed         found: the booking, its matter and its paid invoice are created together
-//   failed            no transaction number in time, or the payment was not found. The time is free again.
+//   failed            no transaction number in time, or the payment was not found or not checked in time.
+// Until hold_until nobody else can book the time: while the client pays, and while staff check.
 // A client who did pay can still enter the number on a failed booking, which goes back to checking.
 const { v4: uuidv4 } = require('uuid');
 const { generateMeetUrl } = require('../googleCalendar');
 const { insertWithNumber } = require('./numbering');
 const { notify, formatWhen } = require('./notify');
 const { OFFERED_TIMES, todayInIndia, startsAt, futureSlot, whyClosed, takenSql, lockAdvocate } = require('./slots');
-const { loadSettings, issuedBy, inr } = require('./paymentSettings');
+const { loadSettings, issuedBy, inr, reviewRoles } = require('./paymentSettings');
 const { invoiceAttachment } = require('./invoicePdf');
 
 const DESK_ROLES = ['managing_partner', 'advisor', 'reception'];
 const NO_NUMBER = 'We did not receive a UPI transaction number in time.';
 const CLIENT_FAILED = 'You told us that the payment failed or that you have no transaction number.';
-const HOLD = '30 minutes';
+const NOT_CHECKED = 'We did not receive confirmation of your payment within 1 hour.';
+const HOLD = '5 minutes'; // to pay
+const REVIEW = '1 hour'; // to check the payment
 
 // Types the matters table accepts for a consultation ('bench' is reserved for Bench bookings)
 const MATTER_TYPES = ['corporate', 'tax', 'immigration', 'criminal', 'civil', 'family', 'real_estate'];
@@ -86,18 +89,35 @@ module.exports = function (sql) {
   // The email and in-app notification about a booking that failed
   const tellFailed = (orders) => Promise.all(orders.map((o) => notify(sql, o.user_id, {
     title: 'Booking failed', type: 'consultation', path: `/pay/booking/${o.order_id}`, button: 'View booking',
-    message: `Your ${o.kind === 'urgent' ? 'urgent help request' : `consultation on ${formatWhen(o.scheduled_date, o.scheduled_time)}`} is not booked. ${o.fail_reason} If money has left your account, open the booking and enter the transaction number so we can check it. Otherwise, please book again.`,
+    message: `Your ${o.kind === 'urgent' ? 'urgent help request' : `consultation on ${formatWhen(o.scheduled_date, o.scheduled_time)}`} is not booked. ${o.fail_reason} ${o.utr
+      ? `Please try booking again. If money has left your account, do not pay again: enter the same transaction number, ${o.utr}, on the new booking.`
+      : 'If money has left your account, open the booking and enter the transaction number so we can check it. Otherwise, please book again.'}`,
   })));
 
-  // Fails bookings whose time to pay has run out: one of them, or all. Each row changes once, so the
+  // Fails bookings whose time to pay, or for us to check the payment, has run out: one of them, or all. Each row changes once, so the
   // client is told once even when several requests do this at the same moment.
   async function failExpired(orderId = null) {
     const failed = await sql`
       UPDATE booking_orders SET status = 'failed', failed_at = NOW(), fail_reason = ${NO_NUMBER}
       WHERE status = 'awaiting_payment' AND hold_until <= NOW() AND (${orderId}::text IS NULL OR order_id = ${orderId}::text)
       RETURNING order_id, user_id, kind, scheduled_date, scheduled_time, fail_reason`;
-    await tellFailed(failed);
-    return failed.length;
+    // The payment stays on the list, because the money may have arrived: staff can still confirm it
+    const unchecked = await sql`
+      UPDATE booking_orders b SET status = 'failed', failed_at = NOW(), hold_until = LEAST(b.hold_until, NOW()), fail_reason = ${NOT_CHECKED}
+      FROM invoice_payments p
+      WHERE b.status = 'checking' AND b.review_until <= NOW() AND (${orderId}::text IS NULL OR b.order_id = ${orderId}::text)
+        AND p.order_id = b.order_id AND p.status = 'submitted'
+      RETURNING b.order_id, b.user_id, b.kind, b.scheduled_date, b.scheduled_time, b.fail_reason, p.utr`;
+    await tellFailed([...failed, ...unchecked]);
+    if (unchecked.length > 0) {
+      const roles = reviewRoles(await loadSettings(sql));
+      const reviewers = (await sql`SELECT user_id FROM users WHERE is_active = 1 AND role = ANY(${roles})`).map((u) => u.user_id);
+      await Promise.all(unchecked.map((o) => notify(sql, reviewers, {
+        title: 'Out of time: payment to check', type: 'invoice', email: false,
+        message: `Nobody checked UTR ${o.utr} within 1 hour, so the booking failed and the client was asked to book again. If the money did arrive, you can still confirm it.`,
+      })));
+    }
+    return failed.length + unchecked.length;
   }
 
   // The client says the payment failed, or that their app shows no transaction number
@@ -139,7 +159,7 @@ module.exports = function (sql) {
       releaseUnpaid(userId, 'urgent'),
       sql`
         INSERT INTO booking_orders (order_id, kind, user_id, amount, hold_until, details)
-        VALUES (${id}, 'urgent', ${userId}, ${urgent_fee}, NOW() + INTERVAL '30 minutes', ${JSON.stringify(details)}::jsonb)`,
+        VALUES (${id}, 'urgent', ${userId}, ${urgent_fee}, NOW() + ${HOLD}::interval, ${JSON.stringify(details)}::jsonb)`,
     ]);
     return id;
   }
@@ -148,20 +168,26 @@ module.exports = function (sql) {
   // account: the time is kept if it is still free, and otherwise staff agree a new one with the client.
   async function reportPayment(order, userId, utr) {
     const start = order.kind === 'consultation' ? startsAt(order.scheduled_date, order.scheduled_time).toISOString() : null;
-    const [, , saved] = await sql.transaction([
+    const saved = (await sql.transaction([
       lockAdvocate(sql, order.advocate_id || order.order_id),
       start === null
-        ? sql`UPDATE booking_orders SET status = 'checking', fail_reason = NULL, failed_at = NULL WHERE order_id = ${order.order_id} AND status IN ('awaiting_payment', 'failed')`
+        ? sql`UPDATE booking_orders SET status = 'checking', fail_reason = NULL, failed_at = NULL, review_until = NOW() + ${REVIEW}::interval WHERE order_id = ${order.order_id} AND status IN ('awaiting_payment', 'failed')`
         : sql(`
-          UPDATE booking_orders b SET status = 'checking', fail_reason = NULL, failed_at = NULL,
+          UPDATE booking_orders b SET status = 'checking', fail_reason = NULL, failed_at = NULL, review_until = NOW() + INTERVAL '${REVIEW}',
             hold_until = CASE WHEN b.hold_until > NOW() OR NOT ${takenSql({ advocate: 'b.advocate_id', date: 'b.scheduled_date', time: 'b.scheduled_time', exceptOrder: 'b.order_id' })}
-                              THEN $2::timestamptz ELSE b.hold_until END
+                              THEN LEAST(NOW() + INTERVAL '${REVIEW}', $2::timestamptz) ELSE b.hold_until END
           WHERE b.order_id = $1 AND b.status IN ('awaiting_payment', 'failed')`, [order.order_id, start]),
+      // The same payment, for a booking that failed before we checked it, now counts for this one
+      sql`
+        UPDATE invoice_payments p SET status = 'rejected', reject_reason = 'The client used this number for a new booking', reviewed_at = NOW()
+        FROM booking_orders b
+        WHERE b.order_id = p.order_id AND b.status = 'failed' AND p.status = 'submitted' AND p.utr = ${utr} AND p.submitted_by = ${userId}
+          AND EXISTS (SELECT 1 FROM booking_orders n WHERE n.order_id = ${order.order_id} AND n.status = 'checking')`,
       sql`
         INSERT INTO invoice_payments (payment_id, order_id, submitted_by, amount, utr)
         SELECT ${uuidv4()}, order_id, ${userId}::text, amount, ${utr}::text FROM booking_orders WHERE order_id = ${order.order_id} AND status = 'checking'
         RETURNING payment_id`,
-    ]);
+    ])).at(-1);
     if (saved.length === 0) throw problem(409, 'This booking is already confirmed');
 
     const urgent = order.kind === 'urgent';

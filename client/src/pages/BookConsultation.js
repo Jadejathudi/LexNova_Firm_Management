@@ -127,6 +127,31 @@ export default function BookConsultation() {
       .finally(() => setSlotsLoading(false));
   }, [advocateId, form.preferred_date]); // eslint-disable-line
 
+  // Times other people take or give back while this page is open
+  const refreshSlots = async () => {
+    if (!advocateId || !form.preferred_date) return;
+    const fresh = await api.getAdvocateAvailableSlots(advocateId, form.preferred_date).catch(() => null);
+    if (!fresh || fresh.date !== dateRef.current) return;
+    setAvailData(fresh);
+    const taken = !fresh.slots.some((s) => s.time_display === timeRef.current && !s.is_booked);
+    if (timeRef.current && taken) {
+      setForm((prev) => ({ ...prev, preferred_time: '' }));
+      setError({ at: 'preferred_time', text: `Someone else has just taken ${timeRef.current}. Please choose another time.` });
+    }
+  };
+  const dateRef = useRef('');
+  const timeRef = useRef('');
+  const refreshRef = useRef(refreshSlots);
+  dateRef.current = form.preferred_date;
+  timeRef.current = form.preferred_time;
+  refreshRef.current = refreshSlots;
+  useEffect(() => {
+    const check = () => { if (!document.hidden) refreshRef.current(); };
+    const timer = setInterval(check, 15000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, []);
+
   const update = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
     setError(prev => (prev?.at === field && value ? null : prev));
@@ -175,6 +200,7 @@ export default function BookConsultation() {
       setSubmitted(true);
     } catch (err) {
       setError({ at: 'submit', text: err.message || 'Unable to submit request. Please try again.' });
+      refreshSlots(); // shows the time as booked if that is why
     } finally {
       setSubmitting(false);
     }
@@ -556,7 +582,7 @@ export default function BookConsultation() {
             >
               {submitting ? 'Submitting…' : paying ? 'Continue to payment →' : 'Book consultation →'}
             </button>
-            {paying && !closed && <p style={{ color: GRAY, fontSize: '13px', textAlign: 'center', margin: '12px 0 0' }}>Next, scan our UPI QR code and enter the transaction number. We hold this time for 30 minutes. {fees?.booking_message}</p>}
+            {paying && !closed && <p style={{ color: GRAY, fontSize: '13px', textAlign: 'center', margin: '12px 0 0' }}>Next, scan our UPI QR code and enter the transaction number. We hold this time for you for 5 minutes, and nobody else can book it while we check your payment. {fees?.booking_message}</p>}
 
           </div>
         </div>

@@ -6,9 +6,9 @@ import Logo from './Logo';
 import { inr } from '../utils/fees';
 
 const UPI_DAILY_LIMIT = 100000; // the usual limit; banks can set a lower one
-const isPhone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+export const isPhone = /Android|iPhone|iPad/i.test(navigator.userAgent);
 
-function CopyRow({ label, value }) {
+export function CopyRow({ label, value }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -28,13 +28,14 @@ function CopyRow({ label, value }) {
   );
 }
 
-function upiLink(payTo, amount, note) {
-  const params = { pa: payTo.upi_id, pn: payTo.payee_name, am: Number(amount).toFixed(2), cu: 'INR', tn: note };
+// Without an amount, the person types it in their UPI app
+export function upiLink(payTo, amount, note) {
+  const params = { pa: payTo.upi_id, pn: payTo.payee_name, ...(amount ? { am: Number(amount).toFixed(2) } : {}), cu: 'INR', ...(note ? { tn: note } : {}) };
   return `upi://pay?${Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%40/g, '@')}`).join('&')}`;
 }
 
-// A QR code for the firm's UPI ID with the amount already filled in
-function QrCode({ value, label }) {
+// Draws a QR code, such as an upiLink
+export function QrCode({ value, label }) {
   const { size, path } = useMemo(() => {
     const qr = qrcode(0, 'M');
     qr.addData(value);
@@ -64,7 +65,7 @@ function TimeLeft({ deadline, onExpire }) {
   }, [deadline]);
   const left = Math.max(0, Math.round((deadline - now) / 1000));
   return (
-    <div className={`checkout-time${left < 300 ? ' soon' : ''}`}>
+    <div className={`checkout-time${left < 60 ? ' soon' : ''}`}>
       Time left to pay <strong role="timer">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</strong>
     </div>
   );

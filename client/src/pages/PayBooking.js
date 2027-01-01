@@ -38,6 +38,7 @@ export default function PayBooking() {
   const { order, payment, pay_to: payTo, reply_message: reply } = data;
   const urgent = order.kind === 'urgent';
   const waiting = status === 'awaiting_payment';
+  const unchecked = status === 'failed' && payment?.status === 'submitted'; // we ran out of time to check it
   const title = urgent ? 'Urgent Help' : `Consultation with ${order.advocate_name || 'an advocate'}`;
   const subtitle = urgent ? `We will call you on ${order.details.phone}` : `${slotText(order)} IST · ${MODES[order.details.mode]} · 30 minutes`;
   const [tone, label] = BADGES[status];
@@ -68,19 +69,21 @@ export default function PayBooking() {
         <Section title={<><Icon e="⏳" /> We are checking your payment</>}>
           <p style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)', margin: '0 0 8px' }}>{reply}</p>
           <div className="ui-muted">
-            You entered transaction number <strong>{payment.utr}</strong> on {inIndia(payment.created_at)}. {urgent ? 'Please keep your phone with you.' : 'Your booking is confirmed once we find the payment, and we will email you the details and your invoice.'} Please do not pay again.
+            You entered transaction number <strong>{payment.utr}</strong> on {inIndia(payment.created_at)}. {urgent ? 'Please keep your phone with you.' : 'Your booking is confirmed once we find the payment, and we will email you the details and your invoice.'}{order.review_until ? ` ${urgent ? 'We check it' : 'Nobody else can book this time while we check it,'} by ${inIndia(order.review_until, { day: undefined, month: undefined })} at the latest.` : ''} Please do not pay again.
           </div>
         </Section>
       )}
 
       {status === 'failed' && (
         <Section title={<><Icon e="❌" /> This booking failed</>}>
-          <div className="ui-muted" style={{ marginBottom: 14 }}>{order.fail_reason || 'You started another booking instead.'} {urgent ? 'Your request was not sent.' : 'The time is free for others again.'}</div>
+          <div className="ui-muted" style={{ marginBottom: 14 }}>{order.fail_reason || 'You started another booking instead.'} {urgent ? 'Your request was not sent.' : 'The time is free for others again.'}
+            {unchecked && <> Please try again. If money has left your account, <strong>do not pay again</strong>: enter the same transaction number, <strong>{payment.utr}</strong>, on the new booking.</>}
+          </div>
           <button className="btn btn-primary btn-sm" onClick={() => navigate(urgent ? '/urgent' : order.advocate_id ? `/book?advocateId=${order.advocate_id}` : '/advocates')}>{urgent ? 'Ask again' : 'Book again'}</button>
         </Section>
       )}
 
-      {(waiting || status === 'failed') && (
+      {(waiting || (status === 'failed' && !unchecked)) && (
         <UpiPay
           key={status}
           amount={order.amount}

@@ -4,6 +4,7 @@ import { homeFor, CRM_PAGE_ROLES, CHAT_ROLES } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
 import { useUnread } from '../context/UnreadContext';
 import NavIcons, { UnreadBadge } from './NavIcons';
+import PayIcon from './PayIcon';
 import Logo from './Logo';
 import Icon, { withIcon } from './Icon';
 
@@ -82,6 +83,7 @@ export default function Navbar() {
 
         {/* Right side */}
         <div className="navbar-user">
+          <PayIcon />
           <NavIcons />
           <Link to="/profile" className="user-info" title="My profile" style={{ color: 'inherit', textDecoration: 'none' }}>{user.full_name}</Link>
           <button className="logout-btn" onClick={logout}>Logout</button>

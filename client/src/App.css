@@ -924,6 +924,15 @@ button:not(:disabled):active { transform: scale(.97); }
 .checkout-failed { margin-top: 16px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--danger-bg); color: #8B2B25; font-size: 14px; }
 .checkout-failed p { margin: 0 0 12px; }
 @media (max-width: 760px) { .checkout { grid-template-columns: 1fr; } .checkout-side { gap: 14px; padding: 20px; } .checkout-main { padding: 20px; } .checkout-amount { font-size: 32px; } }
+@media (max-width: 380px) { .navbar { padding: 0 10px; } .navbar-user { gap: 7px; } } /* room for the Pay icon */
+.pay-icon { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.pay-dialog { width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 0; border-radius: var(--r-lg); overflow: auto; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); font-size: 15px; text-align: left; }
+.pay-dialog::backdrop { background: rgba(13,20,32,.6); }
+.pay-dialog-body { padding: 22px; }
+.pay-dialog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.pay-dialog-head h2 { margin: 0; font: 700 20px 'Space Grotesk', sans-serif; color: var(--ink); }
+.pay-dialog-close { width: 40px; height: 40px; margin: -8px -10px -8px 0; background: none; border: 0; border-radius: 50%; font-size: 17px; color: var(--ink); cursor: pointer; }
+.pay-dialog-name { margin: 0 0 14px; font-weight: 600; text-align: center; }
 .pay-roles { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r-sm); font-size: 14px; }
 .pay-roles legend { padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .pay-roles label { display: flex; gap: 8px; align-items: center; }

@@ -11,6 +11,7 @@ const paidFor = (p) => {
   if (p.kind === 'consultation') return `Consultation with ${p.advocate_name || 'an advocate'}, ${slot(p)}`;
   return p.invoice_number;
 };
+const clock = (v) => new Date(v).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const NOT_FOUND = 'We did not find this payment in our account.';
 
 function Waiting({ payment, onDone }) {
@@ -40,6 +41,8 @@ function Waiting({ payment, onDone }) {
           <strong>{inr(payment.amount)}</strong> <span className="ui-muted">from {payment.client_name} · {when(payment.created_at)}</span>
           <div style={{ fontSize: 14 }}>{paidFor(payment)}</div>
           <div style={{ fontSize: 14 }}>UTR <strong style={{ letterSpacing: '.04em' }}>{payment.utr}</strong></div>
+          {payment.order_status === 'checking' && <div style={{ fontSize: 13, color: '#7A5A1A' }}>Check by {clock(payment.review_until)}. After that the booking fails and the client is asked to book again.</div>}
+          {payment.order_status === 'failed' && <div style={{ fontSize: 13, color: '#8B2B25' }}>Not checked in time, so the booking failed. If the money did arrive, confirm it here to book it after all.</div>}
         </div>
         {!rejecting && !newTime && (
           <div style={{ display: 'flex', gap: 8 }}>
@@ -100,7 +103,7 @@ export default function PaymentsToCheck({ payments, onDone }) {
             <div key={p.payment_id} className="ui-list-row">
               <div>
                 <strong>{inr(p.amount)}</strong> <span className="ui-muted">{p.client_name} · {paidFor(p)}{p.kind && p.invoice_number ? ` · ${p.invoice_number}` : ''} · UTR {p.utr}</span>
-                <div className="ui-muted">{p.reviewed_by_name}, {when(p.reviewed_at)}{p.reject_reason ? ` · ${p.reject_reason}` : ''}</div>
+                <div className="ui-muted">{p.reviewed_by_name ? `${p.reviewed_by_name}, ` : ''}{when(p.reviewed_at)}{p.reject_reason ? ` · ${p.reject_reason}` : ''}</div>
               </div>
               <span className={`badge ${p.status === 'confirmed' ? 'badge-active' : 'badge-overdue'}`}>{p.status === 'confirmed' ? 'Received' : 'Not received'}</span>
             </div>

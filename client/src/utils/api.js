@@ -152,6 +152,7 @@ export const api = {
 
   // UPI payments
   getFees: () => apiFetch('/payments/fees'),
+  getPayTo: () => apiFetch('/payments/pay-to'),
   getBookingToPay: (id) => apiFetch(`/payments/order/${id}`),
   submitBookingPayment: (id, utr) => apiFetch(`/payments/order/${id}`, { method: 'POST', body: JSON.stringify({ utr }) }),
   failBookingPayment: (id) => apiFetch(`/payments/order/${id}/failed`, { method: 'POST' }),

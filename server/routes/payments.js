@@ -60,6 +60,14 @@ module.exports = function (sql) {
 
   router.use(authenticateToken);
 
+  // GET /pay-to — the firm's UPI details for the Pay icon, which everyone signed in sees; null while UPI is off
+  router.get('/pay-to', async (req, res, next) => {
+    try {
+      const { can_pay, payee_name, upi_id, mobile, qr_image } = await loadSettings(sql);
+      res.json({ pay_to: can_pay ? { payee_name, upi_id, mobile, qr_image } : null });
+    } catch (err) { next(err); }
+  });
+
   const audit = (req, action, type, id) =>
     sql`INSERT INTO audit_logs (log_id, actor_id, action, resource_type, resource_id, ip_address) VALUES (${uuidv4()}, ${req.user.user_id}, ${action}, ${type}, ${id}, ${req.ip})`;
 
@@ -256,7 +264,7 @@ module.exports = function (sql) {
       await notify(sql, await reviewers(), {
         email: !urgent, // urgent help alerts the team in the app only
         title: urgent ? 'Urgent Help payment to check' : 'Consultation payment to check', type: 'invoice', path: '/crm/payments', button: 'Check the payment',
-        message: `${req.user.full_name} says they paid ${inr(order.amount)} for ${urgent ? 'urgent help' : `a consultation with ${order.advocate_name || 'an advocate'}`}. UTR ${utr}. ${urgent ? 'They are waiting for our call, so please check it now.' : 'The booking is confirmed when you confirm the payment.'}`,
+        message: `${req.user.full_name} says they paid ${inr(order.amount)} for ${urgent ? 'urgent help' : `a consultation with ${order.advocate_name || 'an advocate'}`}. UTR ${utr}. ${urgent ? 'They are waiting for our call, so please check it now.' : 'The time is held for 1 hour. Check the payment before then, or the booking fails.'}`,
       });
       res.status(201).json({ status: 'submitted' });
     } catch (err) { sendPaymentError(err, res, next); }
@@ -276,7 +284,7 @@ module.exports = function (sql) {
       res.json(await sql`
         SELECT p.payment_id, p.invoice_id, p.amount, p.utr, p.status, p.reject_reason, p.reviewed_at, p.created_at,
                i.invoice_number, u.full_name AS client_name, r.full_name AS reviewed_by_name,
-               o.order_id, o.kind, o.scheduled_date, o.scheduled_time, o.details->>'phone' AS phone,
+               o.order_id, o.kind, o.status AS order_status, o.review_until, o.scheduled_date, o.scheduled_time, o.details->>'phone' AS phone,
                jsonb_build_object('phone', o.details->>'phone') AS details, -- for pages opened before phone was added
                au.full_name AS advocate_name
         FROM invoice_payments p

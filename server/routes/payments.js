@@ -93,9 +93,10 @@ module.exports = function (sql) {
     return invoice;
   }
 
+  // is_held is for pages opened before seconds_left was added: without it they call every booking expired
   async function findOwnOrder(user, orderId) {
     const [order] = await sql`
-      SELECT o.*, GREATEST(0, EXTRACT(EPOCH FROM o.hold_until - NOW()))::int AS seconds_left, u.full_name AS advocate_name
+      SELECT o.*, o.hold_until > NOW() AS is_held, GREATEST(0, EXTRACT(EPOCH FROM o.hold_until - NOW()))::int AS seconds_left, u.full_name AS advocate_name
       FROM booking_orders o
       LEFT JOIN advocates a ON a.advocate_id = o.advocate_id
       LEFT JOIN users u ON u.user_id = a.user_id
@@ -271,7 +272,9 @@ module.exports = function (sql) {
       res.json(await sql`
         SELECT p.payment_id, p.invoice_id, p.amount, p.utr, p.status, p.reject_reason, p.reviewed_at, p.created_at,
                i.invoice_number, u.full_name AS client_name, r.full_name AS reviewed_by_name,
-               o.order_id, o.kind, o.scheduled_date, o.scheduled_time, o.details->>'phone' AS phone, au.full_name AS advocate_name
+               o.order_id, o.kind, o.scheduled_date, o.scheduled_time, o.details->>'phone' AS phone,
+               jsonb_build_object('phone', o.details->>'phone') AS details, -- for pages opened before phone was added
+               au.full_name AS advocate_name
         FROM invoice_payments p
         JOIN users u ON p.submitted_by = u.user_id
         LEFT JOIN invoices i ON p.invoice_id = i.invoice_id

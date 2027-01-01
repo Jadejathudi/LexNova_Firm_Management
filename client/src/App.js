@@ -61,6 +61,7 @@ import JudgeDashboard from './pages/bench/JudgeDashboard';
 import JudgeSessionDetails from './pages/bench/JudgeSessionDetails';
 import CRMBench from './pages/crm/CRMBench';
 import { homeFor, CRM_PAGE_ROLES } from './utils/roleHome';
+import useNewVersion from './utils/useNewVersion';
 import './App.css';
 
 // Sends signed-out visitors to sign in, then back to the page they opened (such as
@@ -144,6 +145,7 @@ function InternalLayout({ children }) {
 }
 
 function AppRoutes() {
+  useNewVersion();
   return (
     <>
       <IconDefs />

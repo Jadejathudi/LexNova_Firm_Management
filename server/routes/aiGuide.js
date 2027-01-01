@@ -30,7 +30,7 @@ const LEGAL_KNOWLEDGE = {
 - Avoid unnecessary adjournments
 - Consider mediation or arbitration as alternatives
 
-⚖️ *Every case is different. Book a free consultation for a realistic timeline estimate.*`,
+⚖️ *Every case is different. Book a consultation for a realistic timeline estimate.*`,
 
   'What is anticipatory bail?': `**Anticipatory Bail** (Section 438 CrPC / Section 482 BNSS):
 
@@ -113,7 +113,7 @@ module.exports = function (db) {
           `- Every legal matter has unique facts and circumstances\n` +
           `- Indian law provides rights and remedies for most situations\n` +
           `- Early legal consultation can save time, money, and stress\n\n` +
-          `⚖️ *Book a free 30-minute consultation to discuss your specific situation with an advocate.*`;
+          `⚖️ *Book a 30-minute consultation to discuss your specific situation with an advocate.*`;
         confidence = 40;
       }
     }

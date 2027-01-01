@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import Icon, { withIcon } from '../components/Icon';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F4F6FB';
 
@@ -46,7 +47,7 @@ export default function CasesList() {
       {/* Page header */}
       <div className="page-header">
         <div>
-          <h2 style={{ color: NAVY, fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, margin: 0 }}>⚖ Filed Cases</h2>
+          <h2 style={{ color: NAVY, fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, margin: 0 }}><Icon e="⚖" /> Filed Cases</h2>
           <p style={{ color: '#64748B', fontSize: 13, margin: '4px 0 0' }}>Court-filed matters and their current status</p>
         </div>
         <button className="btn btn-gold btn-sm" onClick={() => navigate('/book')}>
@@ -75,7 +76,7 @@ export default function CasesList() {
       {/* Case cards */}
       {filtered.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">⚖️</div>
+          <div className="empty-icon"><Icon e="⚖" /></div>
           <div className="empty-title">
             {filterStatus === 'all' ? 'No filed cases yet' : `No ${STATUS_META[filterStatus]?.label || filterStatus} cases`}
           </div>
@@ -96,17 +97,12 @@ export default function CasesList() {
             const statusMeta = STATUS_META[m.status] || { label: m.status, cls: 'badge-draft', color: '#64748B' };
             const typeMeta = TYPE_META[m.matter_type] || { label: m.matter_type, color: NAVY };
             return (
-              <div key={m.matter_id}
+              <div className="sheet sheet-go" key={m.matter_id}
                 onClick={() => navigate(`/cases/${m.matter_id}`)}
                 style={{
-                  background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0',
+                  background: '#fff',  
                   borderLeft: `4px solid ${typeMeta.color}`,
-                  padding: '18px 20px', cursor: 'pointer',
-                  boxShadow: '0 1px 4px rgba(0,0,0,.05)',
-                  transition: 'all .18s ease',
-                }}
-                onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 6px 20px rgba(27,37,89,.1)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-                onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,.05)'; e.currentTarget.style.transform = 'none'; }}
+                  padding: '18px 20px', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -123,19 +119,19 @@ export default function CasesList() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: '#64748B', marginTop: 8 }}>
-                  {m.client_name && <span>👤 {m.client_name}</span>}
+                  {m.client_name && <span><Icon e="👤" /> {m.client_name}</span>}
                   {(m.advocates?.length > 0 || m.lead_advocate) && (
-                    <span>⚖ {m.advocates?.map(a => a.full_name).join(', ') || m.lead_advocate}</span>
+                    <span><Icon e="⚖" /> {m.advocates?.map(a => a.full_name).join(', ') || m.lead_advocate}</span>
                   )}
-                  {m.court_name && <span>🏛 {m.court_name}</span>}
+                  {m.court_name && <span><Icon e="🏛" /> {m.court_name}</span>}
                   {m.next_hearing && (
                     <span style={{ color: '#1D4ED8', fontWeight: 600 }}>
-                      📅 {new Date(String(m.next_hearing.hearing_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      <Icon e="📅" /> {new Date(String(m.next_hearing.hearing_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
                   )}
                   {m.urgency && m.urgency !== 'standard' && (
                     <span style={{ color: '#DC2626', fontWeight: 700, textTransform: 'uppercase', fontSize: 11 }}>
-                      {m.urgency === 'critical' ? '🔴 CRITICAL' : '⚡ URGENT'}
+                      {withIcon(m.urgency === 'critical' ? '🔴 CRITICAL' : '⚡ URGENT')}
                     </span>
                   )}
                 </div>

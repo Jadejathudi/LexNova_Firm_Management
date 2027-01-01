@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import Icon from '../components/Icon';
 
 const NAVY = '#1C2A40';
 const WHITE = '#FFFFFF';
@@ -130,16 +131,22 @@ export default function ConsultationDetails() {
             <h3 style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 12px 0', color: NAVY }}>Session Details</h3>
             <div style={{ display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: GRAY }}>📅 Scheduled Date & Time:</span>
+                <span style={{ color: GRAY }}><Icon e="📅" /> Scheduled Date & Time:</span>
                 <span style={{ fontWeight: '600' }}>{formatDateTime(session.scheduled_date, session.scheduled_time)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: GRAY }}>⏱️ Duration:</span>
+                <span style={{ color: GRAY }}><Icon e="⏱" /> Duration:</span>
                 <span style={{ fontWeight: '600' }}>{session.duration_minutes} minutes</span>
               </div>
+              {session.cancel_reason && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                  <span style={{ color: GRAY }}>Reason:</span>
+                  <span style={{ fontWeight: '600' }}>{session.cancel_reason}</span>
+                </div>
+              )}
               {session.notes && (
                 <div style={{ marginTop: '12px' }}>
-                  <span style={{ color: GRAY, display: 'block', marginBottom: '8px' }}>📝 Notes:</span>
+                  <span style={{ color: GRAY, display: 'block', marginBottom: '8px' }}><Icon e="📝" /> Notes:</span>
                   <p style={{ margin: 0, color: NAVY, fontSize: '14px', lineHeight: '1.6' }}>{session.notes}</p>
                 </div>
               )}
@@ -147,9 +154,9 @@ export default function ConsultationDetails() {
           </div>
 
           {/* Video Meeting Link */}
-          {session.meeting_link && (
+          {session.meeting_link && ['scheduled', 'active'].includes(session.status) && (
             <div style={{ marginBottom: '28px', paddingBottom: '24px', borderBottom: '1px solid #e2e8f0' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 12px 0', color: NAVY }}>📹 Meeting Link</h3>
+              <h3 style={{ fontSize: '16px', fontWeight: '600', margin: '0 0 12px 0', color: NAVY }}><Icon e="📹" /> Meeting Link</h3>
               <div style={{ 
                 background: '#eff6ff', 
                 padding: '16px', 
@@ -161,7 +168,7 @@ export default function ConsultationDetails() {
                 gap: '12px'
               }}>
                 <a 
-                  href={session.meeting_link} 
+                  href={`/call/${session.session_id}`} 
                   target="_blank" 
                   rel="noreferrer"
                   style={{ 
@@ -197,7 +204,7 @@ export default function ConsultationDetails() {
           )}
 
           {/* Instant Service Badge */}
-          {session.instant_service && (
+          {Boolean(session.instant_service) && (
             <div style={{ 
               background: '#fef3c7', 
               border: '1px solid #fcd34d',
@@ -207,7 +214,7 @@ export default function ConsultationDetails() {
               marginBottom: '24px',
               fontSize: '14px'
             }}>
-              ⚡ <strong>Instant 24-hour consultation</strong> - Meeting link was created instantly and shared
+              <Icon e="⚡" /> <strong>Instant 24-hour consultation</strong> - Meeting link was created instantly and shared
             </div>
           )}
 
@@ -215,7 +222,7 @@ export default function ConsultationDetails() {
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             {session.meeting_link && session.status === 'scheduled' && (
               <a 
-                href={session.meeting_link} 
+                href={`/call/${session.session_id}`} 
                 target="_blank" 
                 rel="noreferrer"
                 style={{

@@ -2,7 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import BenchNav from '../../components/bench/BenchNav';
-import { C, TIERS, SERVICES, JudgeName, BenchAvatar } from './benchConstants';
+import { C, TIERS, SERVICES, JudgeName, BenchAvatar, JoinCallLink } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
@@ -125,11 +126,13 @@ export default function JudgeDashboard() {
   const handleSaveNotes = async (bookingId) => {
     setSavingNotes(p => ({ ...p, [bookingId]: true }));
     try {
-      await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}`, {
+      const res = await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ judge_notes: judgeNotesMap[bookingId] || null, status: statusMap[bookingId] }),
       });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not save. Please try again.');
+      setError('');
       setSessions(prev => prev.map(s =>
         s.booking_id === bookingId
           ? { ...s, judge_notes: judgeNotesMap[bookingId] ?? s.judge_notes, status: statusMap[bookingId] ?? s.status }
@@ -140,8 +143,8 @@ export default function JudgeDashboard() {
         setNotesSaved(p => ({ ...p, [bookingId]: false }));
         setExpandedCard(null);
       }, 1200);
-    } catch {
-      // keep panel open on error
+    } catch (err) {
+      setError(err.message); // the panel stays open
     } finally {
       setSavingNotes(p => ({ ...p, [bookingId]: false }));
     }
@@ -150,7 +153,7 @@ export default function JudgeDashboard() {
   const handleSaveCase = async (bookingId) => {
     setSavingCase(p => ({ ...p, [bookingId]: true }));
     try {
-      await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
+      const res = await fetch(`${API_BASE}/bench/judge/sessions/${bookingId}/case-details`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -158,6 +161,8 @@ export default function JudgeDashboard() {
           linked_matter_ref: matterRefMap[bookingId] || null,
         }),
       });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not save. Please try again.');
+      setError('');
       // Refresh case details to get linked matter info
       setCaseDetailsMap(p => ({ ...p, [bookingId]: undefined }));
       await fetchCaseDetails(bookingId);
@@ -166,8 +171,8 @@ export default function JudgeDashboard() {
         setCaseSaved(p => ({ ...p, [bookingId]: false }));
         setExpandedCard(null);
       }, 1200);
-    } catch {
-      // keep panel open on error
+    } catch (err) {
+      setError(err.message); // the panel stays open
     } finally {
       setSavingCase(p => ({ ...p, [bookingId]: false }));
     }
@@ -221,6 +226,12 @@ export default function JudgeDashboard() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <Link
+            to="/profile"
+            style={{ padding: '9px 18px', background: C.gold, border: `1px solid ${C.gold}`, borderRadius: 4, color: C.ink, fontSize: 12, fontWeight: 700, textDecoration: 'none' }}
+          >
+            My Profile
+          </Link>
           <button
             onClick={handleLogout}
             style={{ padding: '9px 18px', background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 4, color: C.gray, fontSize: 12, cursor: 'pointer', fontWeight: 600 }}
@@ -279,7 +290,7 @@ export default function JudgeDashboard() {
 
         {sessions.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 40px' }}>
-            <div style={{ fontSize: 48, marginBottom: 20 }}>📅</div>
+            <div style={{ fontSize: 48, marginBottom: 20 }}><Icon e="📅" /></div>
             <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 24, fontWeight: 600, color: C.parchment, marginBottom: 10 }}>No sessions</h3>
             <p style={{ color: C.gray, fontSize: 14 }}>No sessions match the selected filter.</p>
           </div>
@@ -318,7 +329,7 @@ export default function JudgeDashboard() {
                       </div>
                       <div style={{ background: C.charcoalMid, borderRadius: 3, padding: '8px 12px' }}>
                         <div style={{ fontSize: 10, color: C.gray, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Service</div>
-                        <div style={{ fontSize: 12, color: C.parchment }}>{service.icon} {service.name}</div>
+                        <div style={{ fontSize: 12, color: C.parchment }}>{withIcon(service.icon)} {service.name}</div>
                       </div>
                       <div style={{ background: C.charcoalMid, borderRadius: 3, padding: '8px 12px' }}>
                         <div style={{ fontSize: 10, color: C.gray, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Date</div>
@@ -326,12 +337,13 @@ export default function JudgeDashboard() {
                       </div>
                       <div style={{ background: C.charcoalMid, borderRadius: 3, padding: '8px 12px' }}>
                         <div style={{ fontSize: 10, color: C.gray, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 3 }}>Format</div>
-                        <div style={{ fontSize: 12, color: C.parchment }}>{s.session_format === 'video' ? '📹 Video' : '📞 Phone'}</div>
+                        <div style={{ fontSize: 12, color: C.parchment }}>{withIcon(s.session_format === 'video' ? '📹 Video' : '📞 Phone')}</div>
                       </div>
                     </div>
 
                     {/* Action buttons */}
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <JoinCallLink session={s} />
                       <button
                         onClick={() => handleToggleCard(s.booking_id, 'notes')}
                         style={{
@@ -377,7 +389,7 @@ export default function JudgeDashboard() {
                             fontFamily: "'Jost',sans-serif", textDecoration: 'none', display: 'inline-block',
                           }}
                         >
-                          📁 {s.matter_ref || 'Matter'}
+                          <Icon e="📁" /> {s.matter_ref || 'Matter'}
                         </Link>
                       )}
                     </div>
@@ -386,11 +398,11 @@ export default function JudgeDashboard() {
                   {/* ── Notes panel ── */}
                   {isNotesOpen && (
                     <div style={{ borderTop: `1px solid ${C.border}`, padding: '20px 22px', background: 'rgba(196,152,42,.04)' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}>🔍 Judge Notes</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}><Icon e="🔍" /> Judge Notes</div>
 
                       {s.intake_notes && (
                         <div style={{ background: 'rgba(196,152,42,.08)', border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: '10px 14px', marginBottom: 14 }}>
-                          <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}>📋 Intake Notes (from ClearCase team)</div>
+                          <div style={{ fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 4 }}><Icon e="📋" /> Intake Notes (from ClearCase team)</div>
                           <div style={{ fontSize: 13, color: C.grayLight, lineHeight: 1.6, fontFamily: "'EB Garamond',serif", whiteSpace: 'pre-wrap' }}>{s.intake_notes}</div>
                         </div>
                       )}
@@ -454,7 +466,7 @@ export default function JudgeDashboard() {
                   {/* ── Case Details panel ── */}
                   {isCaseOpen && (
                     <div style={{ borderTop: `1px solid ${C.border}`, padding: '20px 22px', background: 'rgba(167,139,250,.04)' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}>📁 Case Details</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#A78BFA', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 12 }}><Icon e="📁" /> Case Details</div>
 
                       {loadingCase[s.booking_id] ? (
                         <div style={{ color: C.gray, fontSize: 13, padding: '12px 0' }}>Loading case details…</div>
@@ -486,7 +498,7 @@ export default function JudgeDashboard() {
                           </div>
 
                           <div style={{ marginBottom: 14 }}>
-                            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Link to ClearCase Matter (optional)</label>
+                            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.gray, textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>This client's case number (optional)</label>
                             <input
                               type="text"
                               value={matterRefMap[s.booking_id] || ''}

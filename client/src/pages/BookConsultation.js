@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { useFees, inr } from '../utils/fees';
 import Logo from '../components/Logo';
+import Icon, { withIcon } from '../components/Icon';
+import bringIntoView from '../utils/bringIntoView';
 
 const NAVY = '#1C2A40';
 const WHITE = '#FFFFFF';
@@ -45,10 +48,14 @@ export default function BookConsultation() {
   const query = new URLSearchParams(location.search);
   const advocateId = query.get('advocateId');
 
+  const fees = useFees();
+  const paying = user?.role === 'client'; // staff book without paying
+  const closed = Boolean(paying && fees && !fees.enabled);
+
   const [advocate, setAdvocate] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [booking, setBooking] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { at, text }: at is the field it belongs to, 'page' or 'submit'
   const [submitting, setSubmitting] = useState(false);
   const [availData, setAvailData] = useState(null);   // slot availability for selected date
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -71,13 +78,14 @@ export default function BookConsultation() {
     }
   }, [advocateId, navigate]);
 
-  // Redirect to register if not authenticated (first-time users go to sign-up, not login)
+  // Only signed-in users can book; sign-in returns them to this page
   useEffect(() => {
     if (!authLoading && advocateId && !user) {
-      navigate('/register', {
+      navigate('/login', {
+        replace: true,
         state: {
           from: location.pathname + location.search,
-          message: 'Create a free account to book your consultation',
+          message: 'Sign in to book your consultation',
         },
       });
     }
@@ -91,6 +99,10 @@ export default function BookConsultation() {
         client_name: prev.client_name || user.full_name || '',
         client_email: prev.client_email || user.email || '',
       }));
+      // The saved session has no phone number, so read it from the account
+      api.getMe()
+        .then(me => setForm(prev => ({ ...prev, client_phone: prev.client_phone || me.phone || '' })))
+        .catch(() => {});
     }
   }, [user]);
 
@@ -99,7 +111,7 @@ export default function BookConsultation() {
     if (advocateId) {
       api.getAdvocate(advocateId)
         .then(setAdvocate)
-        .catch(() => setError('Unable to load advocate details. Please go back and try again.'));
+        .catch(() => setError({ at: 'page', text: 'Unable to load advocate details. Please go back and try again.' }));
     }
   }, [advocateId]);
 
@@ -115,39 +127,60 @@ export default function BookConsultation() {
       .finally(() => setSlotsLoading(false));
   }, [advocateId, form.preferred_date]); // eslint-disable-line
 
-  const update = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+  // Times other people take or give back while this page is open
+  const refreshSlots = async () => {
+    if (!advocateId || !form.preferred_date) return;
+    const fresh = await api.getAdvocateAvailableSlots(advocateId, form.preferred_date).catch(() => null);
+    if (!fresh || fresh.date !== dateRef.current) return;
+    setAvailData(fresh);
+    const taken = !fresh.slots.some((s) => s.time_display === timeRef.current && !s.is_booked);
+    if (timeRef.current && taken) {
+      setForm((prev) => ({ ...prev, preferred_time: '' }));
+      setError({ at: 'preferred_time', text: `Someone else has just taken ${timeRef.current}. Please choose another time.` });
+    }
+  };
+  const dateRef = useRef('');
+  const timeRef = useRef('');
+  const refreshRef = useRef(refreshSlots);
+  dateRef.current = form.preferred_date;
+  timeRef.current = form.preferred_time;
+  refreshRef.current = refreshSlots;
+  useEffect(() => {
+    const check = () => { if (!document.hidden) refreshRef.current(); };
+    const timer = setInterval(check, 15000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, []);
 
-  const validate = () => {
-    if (!form.client_name || form.client_name.trim().length < 2) {
-      setError('Please enter your full name (at least 2 characters)');
-      return false;
-    }
-    if (!/^\d{10}$/.test(form.client_phone.trim())) {
-      setError('Please enter a valid 10-digit phone number');
-      return false;
-    }
-    if (form.client_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.client_email)) {
-      setError('Please enter a valid email address');
-      return false;
-    }
-    if (!form.matter_type) {
-      setError('Please select a matter type');
-      return false;
-    }
-    if (!form.preferred_date) {
-      setError('Please select a preferred date');
-      return false;
-    }
-    if (!form.preferred_time) {
-      setError('Please select a preferred time slot');
-      return false;
-    }
-    return true;
+  const update = (field, value) => {
+    setForm(prev => ({ ...prev, [field]: value }));
+    setError(prev => (prev?.at === field && value ? null : prev));
+  };
+
+  // Each message is shown where it belongs, and scrolled to on every press of the button
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) bringIntoView(errorRef.current); }, [error]);
+  const errorAt = (at) => error?.at === at && (
+    <div ref={errorRef} role="alert" style={{ color: '#B91C1C', marginTop: '8px', padding: '10px 14px', background: '#FEF2F2', borderRadius: '10px', fontSize: '14px', fontWeight: 600 }}>
+      {error.text}
+    </div>
+  );
+
+  // The first thing still missing, or null
+  const findProblem = () => {
+    if (!form.client_name || form.client_name.trim().length < 2) return { at: 'client_name', text: 'Please enter your full name (at least 2 characters)' };
+    if (!/^\d{10}$/.test(form.client_phone.trim())) return { at: 'client_phone', text: 'Please enter a valid 10-digit phone number' };
+    if (form.client_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.client_email)) return { at: 'client_email', text: 'Please enter a valid email address' };
+    if (!form.matter_type) return { at: 'matter_type', text: 'Please select a matter type' };
+    if (!form.preferred_date) return { at: 'preferred_date', text: 'Please select a preferred date' };
+    if (!form.preferred_time) return { at: 'preferred_time', text: 'Please select a preferred time slot' };
+    return null;
   };
 
   const submitBooking = async () => {
-    setError('');
-    if (!validate()) return;
+    const problem = findProblem();
+    setError(problem);
+    if (problem) return;
     setSubmitting(true);
     try {
       const result = await api.createConsultationRequest({
@@ -162,10 +195,12 @@ export default function BookConsultation() {
         preferred_date: form.preferred_date,
         preferred_time: form.preferred_time,
       });
+      if (result.order_id) { navigate(`/pay/booking/${result.order_id}`); return; }
       setBooking({ ...result, ...form, advocate });
       setSubmitted(true);
     } catch (err) {
-      setError(err.message || 'Unable to submit request. Please try again.');
+      setError({ at: 'submit', text: err.message || 'Unable to submit request. Please try again.' });
+      refreshSlots(); // shows the time as booked if that is why
     } finally {
       setSubmitting(false);
     }
@@ -185,7 +220,7 @@ export default function BookConsultation() {
     return (
       <div style={{ background: BG, minHeight: '100vh', padding: '40px 24px' }}>
         <div style={{ maxWidth: '560px', margin: '0 auto', background: WHITE, borderRadius: '18px', padding: '36px', boxShadow: '0 24px 70px rgba(15,23,42,0.08)' }}>
-          <div style={{ fontSize: '52px', textAlign: 'center', marginBottom: '16px' }}>✅</div>
+          <div style={{ fontSize: '52px', textAlign: 'center', marginBottom: '16px' }}><Icon e="✅" /></div>
           <h2 style={{ textAlign: 'center', color: NAVY, marginBottom: '8px', fontSize: '22px' }}>Consultation Scheduled!</h2>
           <p style={{ color: GRAY, lineHeight: 1.6, textAlign: 'center', marginBottom: '24px', fontSize: '14px' }}>
             Your appointment is confirmed. Both you and the advocate can join at the scheduled time.
@@ -195,13 +230,13 @@ export default function BookConsultation() {
           {form.consultation_mode === 'video' && booking.meeting_link && (
             <div style={{ borderRadius: '14px', overflow: 'hidden', border: '1px solid #BFDBFE', marginBottom: '20px' }}>
               <div style={{ background: '#EFF6FF', padding: '16px 20px', textAlign: 'center' }}>
-                <div style={{ fontWeight: 700, color: '#1D4ED8', fontSize: '15px', marginBottom: '4px' }}>📹 Your Video Meeting Room</div>
+                <div style={{ fontWeight: 700, color: '#1D4ED8', fontSize: '15px', marginBottom: '4px' }}><Icon e="📹" /> Your Video Meeting Room</div>
                 <div style={{ fontSize: '12px', color: '#3B82F6', marginBottom: '14px', lineHeight: 1.6 }}>
-                  📅 Please join on <strong>{form.preferred_date ? new Date(form.preferred_date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</strong> at <strong>{form.preferred_time}</strong><br />
-                  Sign in with your own Google account to enter the meeting.
+                  <Icon e="📅" /> Please join on <strong>{form.preferred_date ? new Date(form.preferred_date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</strong> at <strong>{form.preferred_time}</strong><br />
+                  Opens your private video room in ClearCase.
                 </div>
                 <a
-                  href={booking.meeting_link}
+                  href={`/call/${booking.session_id}`}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -214,22 +249,19 @@ export default function BookConsultation() {
                   Join Video Meeting →
                 </a>
               </div>
-              <div style={{ padding: '10px 16px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', textAlign: 'center', letterSpacing: '0.02em' }}>
-                {booking.meeting_link}
-              </div>
             </div>
           )}
 
           {/* Phone / Office info */}
           {form.consultation_mode === 'phone' && (
             <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '14px', padding: '18px', marginBottom: '20px' }}>
-              <div style={{ fontWeight: 700, color: '#166534', fontSize: '14px', marginBottom: '4px' }}>📞 Phone Consultation</div>
+              <div style={{ fontWeight: 700, color: '#166534', fontSize: '14px', marginBottom: '4px' }}><Icon e="📞" /> Phone Consultation</div>
               <div style={{ fontSize: '13px', color: '#15803D' }}>The advocate will call you at <strong>{form.client_phone}</strong> at the scheduled time.</div>
             </div>
           )}
           {form.consultation_mode === 'office' && (
             <div style={{ background: '#FFF8E8', border: '1px solid #FDE68A', borderRadius: '14px', padding: '18px', marginBottom: '20px' }}>
-              <div style={{ fontWeight: 700, color: '#92400E', fontSize: '14px', marginBottom: '4px' }}>🏢 In-Person Appointment</div>
+              <div style={{ fontWeight: 700, color: '#92400E', fontSize: '14px', marginBottom: '4px' }}><Icon e="🏢" /> In-Person Appointment</div>
               <div style={{ fontSize: '13px', color: '#92400E' }}>Visit the advocate's chambers at the scheduled time. Check your dashboard for contact details.</div>
             </div>
           )}
@@ -238,16 +270,16 @@ export default function BookConsultation() {
           <div style={{ background: '#F1F5F9', borderRadius: '14px', padding: '18px', marginBottom: '20px', fontSize: '14px' }}>
             <div style={{ fontWeight: 700, color: NAVY, marginBottom: '12px', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Appointment Details</div>
             <div style={{ display: 'grid', gap: '8px', color: GRAY }}>
-              <div>🎯 <strong>Advocate:</strong> {advocate?.full_name || advocate?.name || 'Your selected advocate'}</div>
-              <div>📋 <strong>Matter:</strong> {MATTER_TYPES.find(m => m.value === form.matter_type)?.label || form.matter_type}</div>
-              <div>📅 <strong>Date:</strong> {dateFormatted}</div>
-              <div>🕐 <strong>Time:</strong> {form.preferred_time} (30 min)</div>
-              <div>{modeIcon} <strong>Mode:</strong> {modeName}</div>
+              <div><Icon e="🎯" /> <strong>Advocate:</strong> {advocate?.full_name || advocate?.name || 'Your selected advocate'}</div>
+              <div><Icon e="📋" /> <strong>Matter:</strong> {MATTER_TYPES.find(m => m.value === form.matter_type)?.label || form.matter_type}</div>
+              <div><Icon e="📅" /> <strong>Date:</strong> {dateFormatted}</div>
+              <div><Icon e="🕐" /> <strong>Time:</strong> {form.preferred_time} (30 min)</div>
+              <div>{withIcon(modeIcon)} <strong>Mode:</strong> {modeName}</div>
             </div>
           </div>
 
           <div style={{ background: '#DCFCE7', borderRadius: '10px', padding: '12px 16px', marginBottom: '24px', color: '#166534', fontSize: '13px', fontWeight: 600 }}>
-            ✅ Status: Confirmed — view anytime in your dashboard
+            <Icon e="✅" /> Status: Confirmed — view anytime in your dashboard
           </div>
 
           <button
@@ -298,7 +330,7 @@ export default function BookConsultation() {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '28px', flexWrap: 'wrap', gap: '14px' }}>
               <div>
-                <h2 style={{ fontSize: '22px', color: NAVY, margin: '0 0 6px' }}>Book a Free Consultation</h2>
+                <h2 style={{ fontSize: '22px', color: NAVY, margin: '0 0 6px' }}>Book a Consultation</h2>
                 {advocate && (
                   <p style={{ color: GRAY, fontSize: '14px', margin: 0 }}>
                     with <strong>{advocate.full_name || advocate.name}</strong>
@@ -308,15 +340,11 @@ export default function BookConsultation() {
                 )}
               </div>
               <div style={{ padding: '10px 18px', borderRadius: '12px', background: '#FEF3C7', color: '#92400E', fontWeight: 700, fontSize: '13px', whiteSpace: 'nowrap' }}>
-                FREE · 30 MIN
+                {paying && fees ? `${inr(fees.consultation_fee)} · ` : ''}30 MIN
               </div>
             </div>
 
-            {error && (
-              <div style={{ color: '#B91C1C', marginBottom: '20px', padding: '12px 16px', background: '#FEF2F2', borderRadius: '10px', fontSize: '14px' }}>
-                {error}
-              </div>
-            )}
+            {errorAt('page')}
 
             <div style={{ display: 'grid', gap: '20px' }}>
 
@@ -333,6 +361,7 @@ export default function BookConsultation() {
                       placeholder="Your full name"
                       style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '14px', boxSizing: 'border-box' }}
                     />
+                    {errorAt('client_name')}
                   </div>
                   <div>
                     <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600, fontSize: '13px', color: NAVY }}>Phone Number *</label>
@@ -343,6 +372,7 @@ export default function BookConsultation() {
                       placeholder="10-digit mobile"
                       style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '14px', boxSizing: 'border-box' }}
                     />
+                    {errorAt('client_phone')}
                   </div>
                 </div>
                 <div style={{ marginTop: '12px' }}>
@@ -357,6 +387,7 @@ export default function BookConsultation() {
                   <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '4px' }}>
                     Optional — used for follow-up communication only.
                   </div>
+                  {errorAt('client_email')}
                 </div>
               </div>
 
@@ -373,6 +404,7 @@ export default function BookConsultation() {
                     <option value="">Select matter type</option>
                     {MATTER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
+                  {errorAt('matter_type')}
                 </div>
                 <div style={{ marginTop: '12px' }}>
                   <label style={{ display: 'block', marginBottom: '6px', fontWeight: 600, fontSize: '13px', color: NAVY }}>Brief Description</label>
@@ -384,11 +416,11 @@ export default function BookConsultation() {
                     style={{ width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '14px', resize: 'vertical', boxSizing: 'border-box' }}
                   />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
-                  {[{ v: 'normal', label: 'Standard', bg: '#EFF6FF', border: '#93C5FD' }, { v: 'high', label: 'Urgent ⚡', bg: '#FEF3C7', border: '#FACC15' }].map(opt => (
+                <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
+                  {[{ v: 'normal', label: 'Standard', bg: '#EFF6FF', border: '#93C5FD' }, { v: 'high', label: 'Urgent ', bg: '#FEF3C7', border: '#FACC15' }].map(opt => (
                     <label key={opt.v} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 14px', background: form.urgency === opt.v ? opt.bg : WHITE, borderRadius: '10px', border: `1.5px solid ${form.urgency === opt.v ? opt.border : '#CBD5E1'}`, cursor: 'pointer', fontSize: '14px' }}>
                       <input type="radio" checked={form.urgency === opt.v} onChange={() => update('urgency', opt.v)} style={{ accentColor: NAVY }} />
-                      {opt.label}
+                      {opt.label}{opt.v === 'high' && <Icon e="⚡" />}
                     </label>
                   ))}
                 </div>
@@ -397,7 +429,7 @@ export default function BookConsultation() {
               {/* ── Consultation Mode ── */}
               <div>
                 <div style={{ fontWeight: 700, color: NAVY, marginBottom: '12px', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Consultation Mode</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
                   {MODES.map(mode => (
                     <button
                       key={mode.value}
@@ -413,14 +445,14 @@ export default function BookConsultation() {
                         transition: 'all 0.15s',
                       }}
                     >
-                      <div style={{ fontSize: '22px', marginBottom: '6px' }}>{mode.icon}</div>
+                      <div style={{ fontSize: '22px', marginBottom: '6px' }}>{withIcon(mode.icon)}</div>
                       <div style={{ fontWeight: form.consultation_mode === mode.value ? 700 : 500, fontSize: '13px', color: NAVY }}>{mode.label}</div>
                     </button>
                   ))}
                 </div>
                 {form.consultation_mode === 'video' && (
                   <div style={{ marginTop: '10px', padding: '10px 14px', background: '#EFF6FF', borderRadius: '8px', fontSize: '12px', color: '#1D4ED8', lineHeight: 1.5 }}>
-                    📹 A video meeting room is created instantly on booking. Use your Google account to sign in and join — no Clear Case login needed inside the meeting.
+                    <Icon e="📹" /> {paying ? 'Your private video room is ready once your payment is confirmed. We will email you the link.' : 'A video meeting room is created instantly on booking.'}
                   </div>
                 )}
               </div>
@@ -430,7 +462,7 @@ export default function BookConsultation() {
                 <div style={{ fontWeight: 700, color: NAVY, marginBottom: '12px', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Preferred Date *</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {getCalendarDates().map(date => {
-                    const value = date.toISOString().split('T')[0];
+                    const value = date.toLocaleDateString('en-CA'); // YYYY-MM-DD in local time; toISOString gives the previous day before 5:30 AM IST
                     const selected = form.preferred_date === value;
                     const isSunday = date.getDay() === 0;
                     return (
@@ -456,6 +488,7 @@ export default function BookConsultation() {
                     );
                   })}
                 </div>
+                {errorAt('preferred_date')}
               </div>
 
               {/* ── Time Slot Selection — live availability ── */}
@@ -471,15 +504,21 @@ export default function BookConsultation() {
                     </div>
                   )}
 
+                  {!slotsLoading && !availData && (
+                    <div style={{ padding: '16px', background: '#FEF9C3', borderRadius: '10px', fontSize: '13px', color: '#92400E', fontWeight: 600 }}>
+                      <Icon e="⚠" /> We couldn't load the times for this day. Please choose the date again or try another one.
+                    </div>
+                  )}
+
                   {!slotsLoading && availData && !availData.is_available && (
                     <div style={{ padding: '16px', background: '#FEF2F2', borderRadius: '10px', fontSize: '13px', color: '#B91C1C', fontWeight: 600 }}>
-                      ❌ Advocate is not available on this day. Please select another date.
+                      <Icon e="❌" /> Advocate is not available on this day. Please select another date.
                     </div>
                   )}
 
                   {!slotsLoading && availData?.is_available && availData.slots.length === 0 && (
                     <div style={{ padding: '16px', background: '#FEF9C3', borderRadius: '10px', fontSize: '13px', color: '#92400E', fontWeight: 600 }}>
-                      ⚠️ All slots are fully booked for this day. Please choose another date.
+                      <Icon e="⚠" /> All slots are fully booked for this day. Please choose another date.
                     </div>
                   )}
 
@@ -487,7 +526,7 @@ export default function BookConsultation() {
                     <>
                       {availData.working_hours && (
                         <div style={{ fontSize: '12px', color: GRAY, marginBottom: '10px' }}>
-                          🕐 Working hours: {availData.working_hours.start_display} – {availData.working_hours.end_display}
+                          <Icon e="🕐" /> Working hours: {availData.working_hours.start_display} – {availData.working_hours.end_display}
                           &nbsp;·&nbsp;
                           <span style={{ color: availData.available_count > 0 ? '#15803D' : '#B91C1C', fontWeight: 600 }}>
                             {availData.available_count} slot{availData.available_count !== 1 ? 's' : ''} available
@@ -528,18 +567,22 @@ export default function BookConsultation() {
                       </div>
                     </>
                   )}
+                  {errorAt('preferred_time')}
                 </div>
               )}
             </div>
 
+            {errorAt('submit')}
+            {closed && <div className="notice" role="status" style={{ background: 'var(--warn-bg)', color: '#7A5A1A', marginTop: 20 }}>Online booking is not available right now. Please call us to book.</div>}
             <button
               className="btn btn-gold"
               onClick={submitBooking}
-              disabled={submitting}
+              disabled={submitting || closed}
               style={{ marginTop: '28px', width: '100%', padding: '16px', fontSize: '16px', fontWeight: 700, opacity: submitting ? 0.7 : 1 }}
             >
-              {submitting ? 'Submitting…' : 'Request Consultation →'}
+              {submitting ? 'Submitting…' : paying ? 'Continue to payment →' : 'Book consultation →'}
             </button>
+            {paying && !closed && <p style={{ color: GRAY, fontSize: '13px', textAlign: 'center', margin: '12px 0 0' }}>Next, scan our UPI QR code and enter the transaction number. We hold this time for you for 5 minutes, and nobody else can book it while we check your payment. {fees?.booking_message}</p>}
 
           </div>
         </div>

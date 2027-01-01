@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { C } from './benchConstants';
+import Icon from '../../components/Icon';
 
 export default function JudgeLogin() {
   const navigate = useNavigate();
@@ -35,7 +36,7 @@ export default function JudgeLogin() {
     <div style={{ fontFamily: "'Jost',sans-serif", background: C.ink, color: C.parchment, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
       <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 8, padding: '48px', maxWidth: '420px', width: '100%' }}>
         <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-          <div style={{ fontSize: 48, marginBottom: '12px' }}>⚖️</div>
+          <div style={{ fontSize: 48, marginBottom: '12px' }}><Icon e="⚖" /></div>
           <h1 style={{ fontFamily: "'EB Garamond',serif", fontSize: 32, fontWeight: 700, color: C.parchment, marginBottom: '8px' }}>Judge Portal</h1>
           <p style={{ color: C.gray, fontSize: 13 }}>Access your session bookings and manage consultations</p>
         </div>
@@ -95,6 +96,9 @@ export default function JudgeLogin() {
             {loading ? 'Signing in…' : 'Sign In →'}
           </button>
         </form>
+        <p style={{ textAlign: 'center', fontSize: 13, marginTop: 16 }}>
+          <Link to="/forgot-password" state={{ email }} style={{ color: C.gold }}>Forgot password?</Link>
+        </p>
 
         <div style={{ borderTop: `1px solid ${C.border}`, marginTop: '24px', paddingTop: '24px', textAlign: 'center' }}>
           <p style={{ fontSize: 12, color: C.gray, lineHeight: 1.6, marginBottom: 0 }}>

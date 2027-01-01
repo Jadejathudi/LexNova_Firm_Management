@@ -2,6 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole, canAccessMatter } = require('../middleware/rbac');
+const { fail } = require('../lib/errors');
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -63,7 +64,7 @@ module.exports = function (sql) {
 
       res.json(matters);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -96,7 +97,7 @@ module.exports = function (sql) {
 
       res.json({ ...matter, advocates });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -124,7 +125,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ matter_id, matter_number });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -167,8 +168,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Matter updated successfully' });
     } catch (err) {
-      console.error('[PATCH matter] error:', err.message);
-      res.status(500).json({ error: 'Failed to update matter: ' + err.message });
+      fail(res, err);
     }
   });
 
@@ -187,7 +187,7 @@ module.exports = function (sql) {
       }
       res.json({ message: 'Status updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -200,7 +200,7 @@ module.exports = function (sql) {
       const hearings = await sql`SELECT * FROM hearings WHERE matter_id = ${req.params.id} ORDER BY hearing_date ASC`;
       res.json(hearings);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -214,7 +214,7 @@ module.exports = function (sql) {
       await sql`INSERT INTO matter_assignments (assignment_id, matter_id, advocate_id, role_on_matter, assigned_by) VALUES (${assignment_id}, ${req.params.id}, ${advocate_id}, ${role_on_matter}, ${req.user.user_id})`;
       res.status(201).json({ assignment_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

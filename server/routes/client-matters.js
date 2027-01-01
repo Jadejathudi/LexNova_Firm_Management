@@ -1,20 +1,14 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
-const { put } = require('@vercel/blob');
-const multer = require('multer');
+const { uploadBlob } = require('../lib/blob');
+const upload = require('../lib/upload');
 const { authenticateToken } = require('../middleware/auth');
+const { readContent, findChat, notifyChat, clearChatNotifications, newlyRead, unreadByRef } = require('../lib/chat');
 const { requireRole, canAccessLightMatter } = require('../middleware/rbac');
-
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const { insertWithNumber } = require('../lib/numbering');
+const { fail } = require('../lib/errors');
 
 const INELIGIBLE_FOR_CONVERSION = ['tax', 'immigration', 'bench'];
-
-async function generateMatterRef(sql) {
-  const year = new Date().getFullYear();
-  const countRows = await sql`SELECT COUNT(*) as c FROM matters`;
-  const count = Number(countRows[0].c);
-  return `M-${year}-${String(count + 1).padStart(4, '0')}`;
-}
 
 module.exports = function (sql) {
   const router = express.Router();
@@ -42,15 +36,17 @@ module.exports = function (sql) {
         return res.status(400).json({ error: 'client_id is required' });
       }
 
-      const matter_id = uuidv4();
-      const matter_ref = await generateMatterRef(sql);
+      const [client] = await sql`SELECT 1 FROM clients WHERE client_id = ${resolvedClientId}`;
+      if (!client) return res.status(400).json({ error: 'Client not found' });
 
-      await sql`
+      const matter_id = uuidv4();
+
+      const matter_ref = await insertWithNumber(sql, 'matter', (ref) => sql`
         INSERT INTO matters (matter_id, matter_ref, client_id, user_id, matter_type, title, status, brief, vertical_data, consultation_id, bench_booking_id, created_by)
-        VALUES (${matter_id}, ${matter_ref}, ${resolvedClientId}, ${resolvedUserId || null}, ${matter_type}, ${title}, 'open',
+        VALUES (${matter_id}, ${ref}, ${resolvedClientId}, ${resolvedUserId || null}, ${matter_type}, ${title}, 'open',
                 ${brief || null}, ${vertical_data ? JSON.stringify(vertical_data) : null},
                 ${consultation_id || null}, ${bench_booking_id || null}, ${user_id})
-      `;
+      `);
 
       if (advocate_user_id) {
         await sql`INSERT INTO matter_advocates (id, matter_id, advocate_id) VALUES (${uuidv4()}, ${matter_id}, ${advocate_user_id})`;
@@ -58,8 +54,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ matter_id, matter_ref });
     } catch (err) {
-      console.error('[POST /matters]', err.message);
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -98,7 +93,7 @@ module.exports = function (sql) {
       }
       res.json(rows);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -121,14 +116,11 @@ module.exports = function (sql) {
         WHERE ma.matter_id = ${req.params.id}
       `;
 
-      const unreadRows = await sql`
-        SELECT COUNT(*) as c FROM matter_messages
-        WHERE matter_id = ${req.params.id} AND sender_id != ${req.user.user_id} AND is_read = 0
-      `;
+      const unread = await unreadByRef(sql, req.user.user_id);
 
-      res.json({ ...rows[0], advocates, unread_count: Number(unreadRows[0].c) });
+      res.json({ ...rows[0], advocates, unread_count: unread[rows[0].matter_ref] || 0 });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -154,7 +146,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ user_id: userRows[0].user_id, full_name: userRows[0].full_name, role: userRows[0].role });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -168,12 +160,12 @@ module.exports = function (sql) {
       if (rows.length === 0) return res.status(404).json({ error: 'Advocate not found on this matter' });
       res.json({ message: 'Advocate removed' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
-  // PATCH /api/matters/:id
-  router.patch('/:id', authenticateToken, async (req, res) => {
+  // PATCH /api/matters/:id — the people working on it, not the client
+  router.patch('/:id', authenticateToken, requireRole('managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'judge'), async (req, res) => {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) {
         return res.status(403).json({ error: 'Forbidden' });
@@ -210,7 +202,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Matter updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -235,18 +227,16 @@ module.exports = function (sql) {
       const { court_name, opposing_party, urgency } = req.body;
 
       const case_id = uuidv4();
-      const year = new Date().getFullYear();
-      const countRows = await sql`SELECT COUNT(*) as c FROM cases`;
-      const count = Number(countRows[0].c);
-      const matter_number = `CC-${year}-${String(count + 1).padStart(4, '0')}`;
-
-      await sql`
+      const matter_number = await insertWithNumber(sql, 'case', (number) => sql`
         INSERT INTO cases (matter_id, matter_number, client_id, matter_type, title, description, status, court_name, opposing_party, urgency)
-        VALUES (${case_id}, ${matter_number}, ${matter.client_id}, ${matter.matter_type}, ${matter.title},
+        VALUES (${case_id}, ${number}, ${matter.client_id}, ${matter.matter_type}, ${matter.title},
                 ${matter.brief || null}, 'intake', ${court_name || null}, ${opposing_party || null}, ${urgency || 'standard'})
-      `;
+      `);
 
-      await sql`UPDATE matters SET case_id = ${case_id}, updated_at = NOW() WHERE matter_id = ${req.params.id}`;
+      await sql.transaction([
+        sql`UPDATE matters SET case_id = ${case_id}, updated_at = NOW() WHERE matter_id = ${req.params.id}`,
+        sql`UPDATE invoices SET matter_id = ${case_id} WHERE light_matter_id = ${req.params.id}`, // shown on both
+      ]);
 
       // Preserve advocate access on the new case — without this, advocates
       // linked via matter_advocates lose all access once the matter converts.
@@ -265,7 +255,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ case_id, matter_number });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -294,7 +284,7 @@ module.exports = function (sql) {
       }
       res.json(notes);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -316,7 +306,7 @@ module.exports = function (sql) {
 
       res.status(201).json({ note_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -336,7 +326,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Note updated' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -351,7 +341,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Note deleted' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -369,19 +359,19 @@ module.exports = function (sql) {
       `;
       res.json(docs);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
-  router.post('/:id/documents', authenticateToken, upload.single('file'), async (req, res) => {
+  router.post('/:id/documents', authenticateToken, upload, async (req, res) => {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) return res.status(403).json({ error: 'Forbidden' });
       if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
       const { originalname, buffer, size } = req.file;
-      const blobName = `matters/${req.params.id}/${Date.now()}_${originalname}`;
+      const blobName = `matters/${req.params.id}/${Date.now()}_${originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 
-      const blob = await put(blobName, buffer, { access: 'public' });
+      const blob = await uploadBlob(blobName, buffer, { contentType: req.file.mimetype });
 
       const doc_id = uuidv4();
       await sql`
@@ -392,7 +382,9 @@ module.exports = function (sql) {
       res.status(201).json({ doc_id, filename: originalname, blob_url: blob.url, size_bytes: size });
     } catch (err) {
       console.error('[POST /matters/:id/documents]', err.message);
-      res.status(500).json({ error: err.message });
+      if (err.status === 503) return res.status(503).json({ error: err.message });
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') return res.status(504).json({ error: 'File storage did not respond. Please try again.' });
+      res.status(500).json({ error: 'Upload failed' });
     }
   });
 
@@ -411,7 +403,7 @@ module.exports = function (sql) {
 
       res.json({ message: 'Document deleted' });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -421,6 +413,7 @@ module.exports = function (sql) {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) return res.status(403).json({ error: 'Forbidden' });
 
+      await clearChatNotifications(sql, 'matter', req.params.id, req.user.user_id);
       const msgs = await sql`
         SELECT mm.*, u.full_name as sender_name, u.role as sender_role FROM matter_messages mm
         JOIN users u ON mm.sender_id = u.user_id
@@ -428,14 +421,12 @@ module.exports = function (sql) {
         ORDER BY mm.created_at ASC
       `;
 
-      await sql`
-        UPDATE matter_messages SET is_read = 1
-        WHERE matter_id = ${req.params.id} AND sender_id != ${req.user.user_id} AND is_read = 0
-      `;
+      const read = await newlyRead(sql, 'matter', req.params.id, req.user.user_id, msgs);
+      if (read.length > 0) await sql`UPDATE matter_messages SET is_read = 1 WHERE message_id = ANY(${read})`;
 
       res.json(msgs);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 
@@ -443,18 +434,21 @@ module.exports = function (sql) {
     try {
       if (!(await canAccessLightMatter(sql, req.user, req.params.id))) return res.status(403).json({ error: 'Forbidden' });
 
-      const { content } = req.body;
-      if (!content?.trim()) return res.status(400).json({ error: 'content is required' });
+      const { text, error } = readContent(req.body.content);
+      if (error) return res.status(400).json({ error });
+      const chat = await findChat(sql, 'matter', req.params.id);
+      if (!chat) return res.status(404).json({ error: 'Matter not found' });
 
       const message_id = uuidv4();
       await sql`
         INSERT INTO matter_messages (message_id, matter_id, sender_id, content)
-        VALUES (${message_id}, ${req.params.id}, ${req.user.user_id}, ${content.trim()})
+        VALUES (${message_id}, ${req.params.id}, ${req.user.user_id}, ${text})
       `;
+      await notifyChat(sql, chat, req.user);
 
       res.status(201).json({ message_id });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

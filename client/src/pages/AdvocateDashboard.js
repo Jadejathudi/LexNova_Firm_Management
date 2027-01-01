@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { StatTile, QuickAction, greeting as greet } from '../components/ui';
+import Icon, { withIcon } from '../components/Icon';
+import SessionActions from '../components/SessionActions';
 
 const NAVY = '#1C2A40';
 const GRAY = '#64748B';
@@ -47,7 +50,7 @@ function MeetLinkBadge({ link }) {
       }}
       onClick={e => e.stopPropagation()}
     >
-      📹 Join Video Meeting
+      <Icon e="📹" /> Join Video Meeting
     </a>
   );
 }
@@ -117,40 +120,35 @@ export default function AdvocateDashboard() {
   if (loading) return <div className="loading">Loading your dashboard...</div>;
   if (!data) return <div className="loading">Unable to load dashboard</div>;
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todaySessions = data.consultation_sessions.filter(
-    s => s.scheduled_date === new Date().toISOString().split('T')[0]
+    s => String(s.scheduled_date).slice(0, 10) === todayStr
   );
   const upcomingSessions = data.consultation_sessions.filter(
-    s => s.scheduled_date >= new Date().toISOString().split('T')[0]
+    s => String(s.scheduled_date).slice(0, 10) >= todayStr
   );
 
   return (
     <div className="dashboard page-with-nav">
-      <div className="greeting">{greeting}, Adv. {user?.full_name?.split(' ')[0]} 👋</div>
-      <div className="sub-greeting">
-        {data.stats.active_matters} active cases · {upcomingSessions.length} upcoming sessions · {todaySessions.length} today
+      <div className="ui-hero rise">
+        <div className="eyebrow">Advocate · {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        <h1>{greet()}, Adv. {user?.full_name?.split(' ')[0]}</h1>
+        <p>{data.stats.active_matters} active cases · {upcomingSessions.length} upcoming sessions · {todaySessions.length} today</p>
       </div>
 
       {/* Quick Stats */}
-      <div className="stats-grid" style={{ marginBottom: '24px' }}>
-        <div className="stat-card">
-          <div className="stat-value">{data.stats.active_matters}</div>
-          <div className="stat-label">Active Cases</div>
-        </div>
-        <div className="stat-card" style={{ cursor: upcomingSessions.length > 0 ? 'pointer' : 'default' }} onClick={() => upcomingSessions.length > 0 && setView('sessions')}>
-          <div className="stat-value" style={{ color: upcomingSessions.length > 0 ? '#1C2A40' : 'inherit' }}>{upcomingSessions.length}</div>
-          <div className="stat-label">Upcoming Sessions</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">{todaySessions.length}</div>
-          <div className="stat-label">Today's Sessions</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-value">₹{data.stats.earnings_this_month.toLocaleString('en-IN')}</div>
-          <div className="stat-label">Earnings This Month</div>
-        </div>
+      <div className="ui-stat-grid">
+        <StatTile label="Active Cases" value={data.stats.active_matters} icon="⚖" delay={0} onClick={() => navigate('/crm/cases')} />
+        <StatTile label="Upcoming Sessions" value={upcomingSessions.length} icon="📹" delay={60} onClick={upcomingSessions.length > 0 ? () => setView('sessions') : undefined} />
+        <StatTile label="Today's Sessions" value={todaySessions.length} icon="📅" tone={todaySessions.length ? 'warn' : 'blue'} delay={120} />
+        <StatTile label="Earnings This Month" value={Number(data.stats.earnings_this_month) || 0} icon="💰" tone="ok" format={(n) => `₹${Math.round(n).toLocaleString('en-IN')}`} delay={180} />
+      </div>
+
+      <div className="ui-quick-grid">
+        <QuickAction icon="📁" label="My matters" sub="Intake and notes" onClick={() => navigate('/crm/matters')} delay={60} />
+        <QuickAction icon="💬" label="Secure chat" sub="Message clients" onClick={() => navigate('/chat')} delay={120} />
+        <QuickAction icon="👤" label="My profile" sub="Bio, practice areas, availability" onClick={() => navigate('/profile')} delay={180} />
       </div>
 
       {/* View Tabs */}
@@ -165,7 +163,7 @@ export default function AdvocateDashboard() {
             className={`btn ${view === tab.key ? 'btn-navy' : 'btn-outline'}`}
             onClick={() => setView(tab.key)}
           >
-            {tab.label}
+            {withIcon(tab.label)}
           </button>
         ))}
       </div>
@@ -176,20 +174,20 @@ export default function AdvocateDashboard() {
           {/* Today's Sessions */}
           {todaySessions.length > 0 && (
             <>
-              <h3 style={{ marginBottom: '12px', fontSize: '16px', fontWeight: 700 }}>📅 Today's Sessions</h3>
+              <h3 style={{ marginBottom: '12px', fontSize: '16px', fontWeight: 700 }}><Icon e="📅" /> Today's Sessions</h3>
               {todaySessions.map(session => {
                 const modeIcon = session.session_mode === 'video' ? '📹' : session.session_mode === 'phone' ? '📞' : '🏢';
                 return (
                   <div key={session.session_id} className="case-card" style={{ cursor: 'pointer' }} onClick={() => setView('sessions')}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <div className="case-number">{modeIcon} {session.session_mode === 'video' ? 'Video' : session.session_mode === 'phone' ? 'Phone' : 'In-Person'} Consultation</div>
+                        <div className="case-number">{withIcon(modeIcon)} {session.session_mode === 'video' ? 'Video' : session.session_mode === 'phone' ? 'Phone' : 'In-Person'} Consultation</div>
                         <div className="case-title">{session.client_name}</div>
-                        <div className="case-advocate">🕐 {session.scheduled_time} · {session.duration_minutes} min</div>
+                        <div className="case-advocate"><Icon e="🕐" /> {session.scheduled_time} · {session.duration_minutes} min</div>
                       </div>
                       <span className="badge badge-active">SCHEDULED</span>
                     </div>
-                    {session.meeting_link && <MeetLinkBadge link={session.meeting_link} />}
+                    {session.meeting_link && <MeetLinkBadge link={`/call/${session.session_id}`} />}
                     <span className="view-link">View Details →</span>
                   </div>
                 );
@@ -206,22 +204,22 @@ export default function AdvocateDashboard() {
           {/* Pending Consultation Requests */}
           {data.consultation_requests && data.consultation_requests.filter(r => r.status === 'pending').length > 0 && (
             <>
-              <h3 style={{ marginTop: '24px', marginBottom: '12px', fontSize: '16px', fontWeight: 700 }}>⏳ Pending Consultation Requests</h3>
+              <h3 style={{ marginTop: '24px', marginBottom: '12px', fontSize: '16px', fontWeight: 700 }}><Icon e="⏳" /> Pending Consultation Requests</h3>
               {data.consultation_requests.filter(r => r.status === 'pending').map(req => {
                 const modeIcon = req.preferred_mode === 'video' ? '📹' : req.preferred_mode === 'phone' ? '📞' : '🏢';
                 return (
                   <div key={req.request_id} style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px', padding: '16px', marginBottom: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: '14px', color: '#1C2A40' }}>👤 {req.client_name || 'Client'}</div>
+                        <div style={{ fontWeight: 700, fontSize: '14px', color: '#1C2A40' }}><Icon e="👤" /> {req.client_name || 'Client'}</div>
                         {req.client_phone && (
-                          <div style={{ fontSize: '12px', color: GRAY }}>📞 {req.client_phone}</div>
+                          <div style={{ fontSize: '12px', color: GRAY }}><Icon e="📞" /> {req.client_phone}</div>
                         )}
                       </div>
                       <span style={{ fontSize: '11px', fontWeight: 700, padding: '4px 10px', borderRadius: '20px', background: '#FEF3C7', color: '#92400E' }}>AWAITING RESPONSE</span>
                     </div>
                     <div style={{ fontSize: '13px', color: GRAY, marginBottom: '4px' }}>
-                      {req.matter_type && req.matter_type.charAt(0).toUpperCase() + req.matter_type.slice(1)} · {req.urgency === 'high' ? '⚡ Urgent' : 'Standard'} · {modeIcon} {req.preferred_mode === 'video' ? 'Video' : req.preferred_mode === 'phone' ? 'Phone' : 'In-Person'}
+                      {req.matter_type && req.matter_type.charAt(0).toUpperCase() + req.matter_type.slice(1)} · {withIcon(req.urgency === 'high' ? '⚡ Urgent' : 'Standard')} · {withIcon(modeIcon)} {req.preferred_mode === 'video' ? 'Video' : req.preferred_mode === 'phone' ? 'Phone' : 'In-Person'}
                     </div>
                     <div style={{ fontSize: '13px', color: GRAY }}>Preferred: {req.preferred_date || '—'} at {req.preferred_time || '—'}</div>
                     {req.brief && (
@@ -239,10 +237,10 @@ export default function AdvocateDashboard() {
           )}
 
           {/* Active Cases */}
-          <h3 style={{ marginTop: '24px', marginBottom: '12px', fontSize: '16px', fontWeight: 700 }}>📋 Your Active Cases</h3>
+          <h3 style={{ marginTop: '24px', marginBottom: '12px', fontSize: '16px', fontWeight: 700 }}><Icon e="📋" /> Your Active Cases</h3>
           {data.active_matters.map(matter => (
             <div key={matter.matter_id} className="case-card" onClick={() => navigate('/crm/matters')} style={{ cursor: 'pointer' }}>
-              <div className="case-number">📁 MATTER #{matter.matter_number}</div>
+              <div className="case-number"><Icon e="📁" /> MATTER #{matter.matter_number}</div>
               <div className="case-title">{matter.title}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
                 <span className={`badge ${STATUS_BADGE[matter.status] || 'badge-draft'}`}>
@@ -265,7 +263,7 @@ export default function AdvocateDashboard() {
       {/* ── SESSIONS TAB ─────────────────────────────────────────────────────── */}
       {view === 'sessions' && (
         <>
-          <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: 700 }}>📹 Scheduled Sessions</h3>
+          <h3 style={{ marginBottom: '16px', fontSize: '18px', fontWeight: 700 }}><Icon e="📹" /> Scheduled Sessions</h3>
           {data.consultation_sessions.map(session => {
             const modeIcon = session.session_mode === 'video' ? '📹' : session.session_mode === 'phone' ? '📞' : '🏢';
             const dateFormatted = session.scheduled_date
@@ -278,10 +276,10 @@ export default function AdvocateDashboard() {
               return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${period}`;
             })();
             return (
-              <div key={session.session_id} style={{ background: '#FFFFFF', border: '2px solid #E2E8F0', borderLeft: '4px solid #3D6FB0', borderRadius: '12px', padding: '18px 20px', marginBottom: '14px' }}>
+              <div className="sheet" key={session.session_id} style={{ background: '#FFFFFF', borderLeft: '4px solid #3D6FB0', padding: '18px 20px', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '15px', color: '#1C2A40' }}>{modeIcon} {session.client_name || 'Client'}</div>
+                    <div style={{ fontWeight: 700, fontSize: '15px', color: '#1C2A40' }}>{withIcon(modeIcon)} {session.client_name || 'Client'}</div>
                     <div style={{ fontSize: '13px', color: GRAY, marginTop: '4px' }}>
                       {session.matter_type ? session.matter_type.charAt(0).toUpperCase() + session.matter_type.slice(1) : 'Consultation'} · {session.session_mode === 'video' ? 'Video Call' : session.session_mode === 'phone' ? 'Phone Call' : 'In-Person'}
                     </div>
@@ -292,7 +290,7 @@ export default function AdvocateDashboard() {
                 </div>
 
                 {/* Date & Time */}
-                <div style={{ background: '#F8FAFC', borderRadius: '9px', padding: '12px 14px', marginBottom: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
+                <div className="keep-cols" style={{ background: '#F8FAFC', borderRadius: '9px', padding: '12px 14px', marginBottom: '12px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
                   <div><span style={{ color: '#94A3B8', fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>DATE</span><span style={{ fontWeight: 600, color: '#1C2A40' }}>{dateFormatted}</span></div>
                   <div><span style={{ color: '#94A3B8', fontSize: '11px', fontWeight: 700, display: 'block', marginBottom: '2px' }}>TIME</span><span style={{ fontWeight: 600, color: '#1C2A40' }}>{timeFormatted} · {session.duration_minutes} min</span></div>
                 </div>
@@ -303,30 +301,27 @@ export default function AdvocateDashboard() {
                     <div style={{ borderRadius: '9px', overflow: 'hidden', border: '1px solid #BFDBFE' }}>
                       <div style={{ padding: '12px 16px', background: '#EFF6FF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#1D4ED8' }}>📹 Video Meeting Room</div>
+                          <div style={{ fontSize: '13px', fontWeight: 700, color: '#1D4ED8' }}><Icon e="📹" /> Video Meeting Room</div>
                           <div style={{ fontSize: '11px', color: '#3B82F6', marginTop: '3px' }}>
-                            📅 Please join on <strong>{new Date(String(session.scheduled_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</strong> at <strong>{(() => { const [h, m] = session.scheduled_time.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`; })()}</strong>
+                            <Icon e="📅" /> Please join on <strong>{new Date(String(session.scheduled_date).split('T')[0] + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</strong> at <strong>{(() => { const [h, m] = session.scheduled_time.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${h >= 12 ? 'PM' : 'AM'}`; })()}</strong>
                           </div>
                           <div style={{ fontSize: '11px', color: '#3B82F6', marginTop: '2px' }}>
-                            Sign in with your Google account to enter the meeting
+                            Opens your private video room in ClearCase.
                           </div>
                         </div>
-                        <a href={session.meeting_link} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ padding: '9px 18px', background: '#1A73E8', color: '#FFF', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                          Join Meet →
+                        <a href={`/call/${session.session_id}`} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ padding: '9px 18px', background: '#1A73E8', color: '#FFF', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                          Join Meeting →
                         </a>
-                      </div>
-                      <div style={{ padding: '8px 14px', background: '#F0F7FF', borderTop: '1px solid #BFDBFE', fontSize: '11px', color: '#60A5FA', fontFamily: 'monospace', wordBreak: 'break-all', letterSpacing: '0.02em' }}>
-                        {session.meeting_link}
                       </div>
                     </div>
                   ) : (
                     <div style={{ padding: '12px 14px', background: '#FEF9C3', borderRadius: '9px', fontSize: '13px', color: '#92400E', fontWeight: 600 }}>
-                      🔄 Video Meeting link pending — will appear here once generated
+                      <Icon e="🔄" /> Video Meeting link pending — will appear here once generated
                     </div>
                   )
                 ) : session.session_mode === 'phone' ? (
                   <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '9px', padding: '12px 16px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#166534', marginBottom: '6px' }}>📞 Phone Consultation — Call the Client</div>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#166534', marginBottom: '6px' }}><Icon e="📞" /> Phone Consultation — Call the Client</div>
                     {session.client_phone ? (
                       <div style={{ fontSize: '14px', color: '#15803D', fontWeight: 700 }}>
                         <a href={`tel:${session.client_phone}`} style={{ color: '#15803D', textDecoration: 'none' }}>{session.client_phone}</a>
@@ -341,7 +336,7 @@ export default function AdvocateDashboard() {
                   </div>
                 ) : (
                   <div style={{ background: '#FFF8E8', border: '1px solid #FDE68A', borderRadius: '9px', padding: '12px 16px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#92400E', marginBottom: '6px' }}>🏢 In-Person Meeting</div>
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#92400E', marginBottom: '6px' }}><Icon e="🏢" /> In-Person Meeting</div>
                     <div style={{ fontSize: '13px', color: '#92400E' }}>Client will visit your chambers at the scheduled time.</div>
                     {session.client_phone && (
                       <div style={{ marginTop: '6px', fontSize: '13px', color: '#92400E', fontWeight: 600 }}>
@@ -357,6 +352,7 @@ export default function AdvocateDashboard() {
                 {session.notes && (
                   <div style={{ marginTop: '10px', fontSize: '12px', color: GRAY, fontStyle: 'italic', paddingLeft: '4px' }}>"{session.notes.length > 120 ? session.notes.slice(0, 120) + '…' : session.notes}"</div>
                 )}
+                <div style={{ marginTop: 14 }}><SessionActions key={`${session.scheduled_date}${session.scheduled_time}`} session={session} onDone={loadData} /></div>
               </div>
             );
           })}
@@ -371,7 +367,7 @@ export default function AdvocateDashboard() {
       {/* ── SCHEDULE TAB ─────────────────────────────────────────────────────── */}
       {view === 'schedule' && (
         <div className="card">
-          <h3 style={{ marginBottom: '8px', fontSize: '18px', fontWeight: 700 }}>📅 Weekly Availability</h3>
+          <h3 style={{ marginBottom: '8px', fontSize: '18px', fontWeight: 700 }}><Icon e="📅" /> Weekly Availability</h3>
           <p style={{ color: GRAY, fontSize: '13px', marginBottom: '20px' }}>
             Toggle days on or off and set your working hours. Clients can only book slots within your available windows.
           </p>
@@ -451,7 +447,7 @@ export default function AdvocateDashboard() {
                 disabled={scheduleSaving}
                 style={{ marginTop: '8px', width: '100%', padding: '14px', fontSize: '15px', fontWeight: 700 }}
               >
-                {scheduleSaving ? 'Saving…' : '💾 Save Schedule'}
+                {withIcon(scheduleSaving ? 'Saving…' : '💾 Save Schedule')}
               </button>
             </>
           )}
@@ -461,15 +457,15 @@ export default function AdvocateDashboard() {
       {/* Quick Actions */}
       <div className="quick-actions">
         <div className="quick-action" onClick={() => navigate('/crm/matters')}>
-          <span className="icon">📁</span>
+          <span className="icon"><Icon e="📁" /></span>
           <span className="label">My Cases</span>
         </div>
         <div className="quick-action" onClick={() => setView('sessions')}>
-          <span className="icon">📹</span>
+          <span className="icon"><Icon e="📹" /></span>
           <span className="label">My Sessions</span>
         </div>
         <div className="quick-action" onClick={() => navigate('/profile')}>
-          <span className="icon">👤</span>
+          <span className="icon"><Icon e="👤" /></span>
           <span className="label">Profile</span>
         </div>
       </div>

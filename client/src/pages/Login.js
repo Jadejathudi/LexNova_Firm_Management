@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { homeFor } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import Icon from '../components/Icon';
 
-const INTERNAL_ROLES = ['managing_partner', 'advisor', 'senior_advocate', 'junior_advocate', 'billing', 'reception'];
 
 export default function Login() {
   const navigate = useNavigate();
@@ -15,7 +16,9 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
 
   const from = location.state?.from || null;
-  const message = location.state?.message || null;
+  const [sessionEnded] = useState(() => sessionStorage.getItem('clearcase_session_ended') === '1');
+  useEffect(() => sessionStorage.removeItem('clearcase_session_ended'), []);
+  const message = location.state?.message || (sessionEnded ? 'Your session has ended. Please sign in again.' : null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,11 +26,7 @@ export default function Login() {
     setLoading(true);
     try {
       const user = await login(email, password);
-      const isInternal = INTERNAL_ROLES.includes(user.role);
-      const destination = from || (
-        user.role === 'judge' ? '/judge/dashboard' :
-        isInternal ? '/crm' : '/dashboard'
-      );
+      const destination = from || homeFor(user.role);
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -37,8 +36,8 @@ export default function Login() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#121C2C' }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 40, width: '100%', maxWidth: 420, boxShadow: '0 24px 48px rgba(0,0,0,.28)' }}>
+    <div className="mesh" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="rise" style={{ background: 'white', borderRadius: '28px 8px 28px 28px', padding: 40, width: '100%', maxWidth: 420, boxShadow: '0 24px 48px rgba(0,0,0,.28)' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <Logo size={48} variant="light" style={{ display: 'inline-block' }} />
           <h1 style={{ fontSize: 24, color: '#1C2A40', marginTop: 8, fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700 }}>ClearCase</h1>
@@ -47,7 +46,7 @@ export default function Login() {
 
         {message && (
           <div style={{ background: '#FAF0DF', border: '1px solid rgba(176,127,42,.3)', borderRadius: 11, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#7A5A1A', fontWeight: 600 }}>
-            🔒 {message}
+            <Icon e="🔒" /> {message}
           </div>
         )}
         {from && !message && (
@@ -66,6 +65,9 @@ export default function Login() {
             <label>Password</label>
             <input type="password" placeholder="Enter your password" value={password} onChange={e => setPassword(e.target.value)} required />
           </div>
+          <p style={{ textAlign: 'right', fontSize: 13, margin: '-6px 0 14px' }}>
+            <Link to="/forgot-password" state={{ email, from }} style={{ color: '#2A4F85', fontWeight: 600 }}>Forgot password?</Link>
+          </p>
           <button className="btn btn-primary btn-full" type="submit" disabled={loading}>
             {loading ? 'Signing in...' : 'Sign In →'}
           </button>
@@ -73,7 +75,7 @@ export default function Login() {
 
         <div style={{ textAlign: 'center', marginTop: 20 }}>
           <p style={{ fontSize: 14, color: '#5E6577' }}>
-            Don't have an account? <Link to="/register" style={{ color: '#2A4F85', fontWeight: 600 }}>Create Account</Link>
+            Don't have an account? <Link to="/register" state={from ? { from } : undefined} style={{ color: '#2A4F85', fontWeight: 600 }}>Create Account</Link>
           </p>
           <p style={{ fontSize: 14, color: '#5E6577', marginTop: 8 }}>
             <Link to="/" style={{ color: '#2A4F85' }}>← Back to Home</Link>

@@ -17,6 +17,10 @@ server/client_secret_*.json
 *.db-shm
 *.db-wal
 
+# Database backups hold client data: keep them outside the repository
+*backup*.sql
+*.dump
+
 # Build output
 client/build/
 

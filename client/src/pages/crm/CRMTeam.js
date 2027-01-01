@@ -3,6 +3,8 @@ import { api } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import JudgeAdminForm from '../../components/bench/JudgeAdminForm';
 import TeamMemberEditForm from '../../components/TeamMemberEditForm';
+import bringIntoView from '../../utils/bringIntoView';
+import { withIcon } from '../../components/Icon';
 
 const NAVY = '#1C2A40', BLUE = '#3D6FB0', GRAD = 'linear-gradient(135deg, #3D6FB0, #2E8E86)';
 const STATES = ['Andhra Pradesh','Delhi','Karnataka','Maharashtra','Telangana','Tamil Nadu','Gujarat','Rajasthan','West Bengal','Kerala'];
@@ -32,8 +34,13 @@ export default function CRMTeam() {
   const [success, setSuccess] = useState('');
 
   const load = () =>
-    Promise.all([api.getTeam(), api.getAdvocates()])
-      .then(([t, a]) => { setTeam(t); setAdvocates(a); })
+    Promise.all([api.getTeam(), api.getInternalAdvocates()])
+      .then(([t, a]) => {
+        // The internal list has the case counts; photos come from the team rows
+        const photos = new Map(t.map(m => [m.user_id, m.advocate_profile_photo]));
+        setTeam(t);
+        setAdvocates(a.map(x => ({ ...x, profile_photo: photos.get(x.user_id) })));
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
 
@@ -158,7 +165,7 @@ export default function CRMTeam() {
       )}
 
       {deleteError && (
-        <div role="alert" style={{ background: '#FAEAE8', border: '1px solid #C2453D', borderRadius: 8, padding: '10px 14px', marginBottom: 16, color: '#C2453D', fontSize: 13 }}>
+        <div ref={bringIntoView} role="alert" style={{ background: '#FAEAE8', border: '1px solid #C2453D', borderRadius: 8, padding: '10px 14px', marginBottom: 16, color: '#C2453D', fontSize: 13 }}>
           {deleteError}
         </div>
       )}
@@ -191,11 +198,11 @@ export default function CRMTeam() {
 
       {/* Add Advocate Form */}
       {showForm && (
-        <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #E2E8F0', padding: 28, marginBottom: 24, boxShadow: '0 4px 20px rgba(0,0,0,.06)' }}>
+        <div className="sheet" style={{ background: '#fff', padding: 28, marginBottom: 24 }}>
           <h3 style={{ color: NAVY, fontSize: 18, fontWeight: 700, marginBottom: 20, fontFamily: "'Space Grotesk', sans-serif" }}>New Advocate Profile</h3>
 
           {error && (
-            <div style={{ background: '#FAEAE8', border: '1px solid #C2453D', borderRadius: 8, padding: '10px 14px', marginBottom: 16, color: '#C2453D', fontSize: 13 }}>
+            <div ref={bringIntoView} role="alert" style={{ background: '#FAEAE8', border: '1px solid #C2453D', borderRadius: 8, padding: '10px 14px', marginBottom: 16, color: '#C2453D', fontSize: 13 }}>
               {error}
             </div>
           )}
@@ -388,7 +395,7 @@ export default function CRMTeam() {
               <td><span className="badge badge-active">{t.role?.replace('_', ' ')}</span></td>
               <td>{t.email}</td>
               <td>{t.phone}</td>
-              <td>{t.is_active ? '🟢 Active' : '🔴 Inactive'}</td>
+              <td>{withIcon(t.is_active ? '🟢 Active' : '🔴 Inactive')}</td>
               <td>{t.last_login ? new Date(t.last_login).toLocaleString('en-IN') : 'Never'}</td>
               {user?.role === 'managing_partner' && (
                 <td>

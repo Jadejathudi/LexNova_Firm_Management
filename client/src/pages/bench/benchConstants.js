@@ -1,3 +1,5 @@
+import Icon, { withIcon } from '../../components/Icon';
+import { photoUrl } from '../../utils/api';
 // Shared constants and helpers for all Bench pages
 export const TIERS = {
   hc:       { label: 'Retired High Court Judge',    color: '#C4982A', bg: 'rgba(196,152,42,.1)',   border: 'rgba(196,152,42,.3)',   badge: 'High Court',    rank: 1 },
@@ -48,6 +50,17 @@ export const C = {
 };
 
 // ── Helper: judge avatar ──────────────────────────────────────────
+// Opens the video call; shown once a video session is confirmed
+export function JoinCallLink({ session }) {
+  if (session.status !== 'session_scheduled' || session.session_format !== 'video') return null;
+  return (
+    <a href={`/call/bench/${session.booking_id}`} target="_blank" rel="noreferrer"
+      style={{ background: C.gold, color: C.ink, borderRadius: 3, padding: '8px 14px', fontSize: 12, fontWeight: 700, textDecoration: 'none', fontFamily: "'Jost',sans-serif", display: 'inline-block' }}>
+      <Icon e="📹" /> Join Video Call
+    </a>
+  );
+}
+
 export function BenchAvatar({ judge, size = 64 }) {
   const t = TIERS[judge.tier] || TIERS.junior;
   const fs = Math.round(size * 0.3);
@@ -68,7 +81,7 @@ export function BenchAvatar({ judge, size = 64 }) {
           {judge.initials}
         </span>
         {judge.profile_photo && (
-          <img src={judge.profile_photo} alt={judge.name || ''} onError={event => { event.currentTarget.style.display = 'none'; }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 2 }} />
+          <img src={photoUrl(judge.profile_photo)} alt={judge.name || ''} loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 2 }} />
         )}
       </div>
       <div style={{
@@ -76,7 +89,7 @@ export function BenchAvatar({ judge, size = 64 }) {
         background: t.color, width: 18, height: 18, borderRadius: '50%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: 10, border: `2px solid ${C.charcoal}`,
-      }}>⚖</div>
+      }}><Icon e="⚖" /></div>
     </div>
   );
 }
@@ -117,7 +130,7 @@ export function SlotBar({ left, total }) {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
         <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', color: full ? C.gray : scarce ? '#FCA5A5' : C.gold }}>
-          {full ? 'Fully Booked This Month' : scarce ? `⚡ ${left} session${left !== 1 ? 's' : ''} left` : `${left} of ${total} sessions available`}
+          {withIcon(full ? 'Fully Booked This Month' : scarce ? `⚡ ${left} session${left !== 1 ? 's' : ''} left` : `${left} of ${total} sessions available`)}
         </span>
       </div>
       <div style={{ height: 3, background: 'rgba(255,255,255,.06)', borderRadius: 2, overflow: 'hidden' }}>

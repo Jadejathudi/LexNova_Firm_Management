@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../utils/api';
+import Icon, { withIcon } from '../../components/Icon';
 
 const NAVY = '#1C2A40', GOLD = '#3D6FB0', BG = '#F4F6FB';
 
@@ -82,9 +83,9 @@ export default function MattersList() {
         {['all', ...Object.keys(TYPE_META)].map(t => (
           <button key={t} onClick={() => setFilterType(t)}
             style={{ padding: '5px 14px', borderRadius: 20, border: '1px solid', fontSize: 12, cursor: 'pointer', fontWeight: 600,
-              background: filterType === t ? GOLD : '#fff', color: filterType === t ? NAVY : '#64748B',
+              background: filterType === t ? GOLD : '#fff', color: filterType === t ? '#fff' : '#64748B',
               borderColor: filterType === t ? GOLD : '#E2E8F0' }}>
-            {t === 'all' ? 'All Types' : `${TYPE_META[t].icon} ${TYPE_META[t].label}`}
+            {t === 'all' ? 'All Types' : withIcon(`${TYPE_META[t].icon} ${TYPE_META[t].label}`)}
           </button>
         ))}
       </div>
@@ -92,7 +93,7 @@ export default function MattersList() {
       {/* Matter Cards */}
       {filtered.length === 0 ? (
         <div className="empty-state" style={{ marginTop: 8 }}>
-          <div className="empty-icon">📁</div>
+          <div className="empty-icon"><Icon e="📁" /></div>
           <div className="empty-title">
             {matters.length === 0 ? 'No matters yet' : 'No matches'}
           </div>
@@ -104,7 +105,7 @@ export default function MattersList() {
           {matters.length === 0 && (
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button className="btn btn-gold" onClick={() => navigate('/book')}>Book a Consultation</button>
-              <button className="btn btn-outline" onClick={() => navigate('/bench/directory')}>⚖ The Bench</button>
+              <button className="btn btn-outline" onClick={() => navigate('/bench/directory')}><Icon e="⚖" /> The Bench</button>
             </div>
           )}
         </div>
@@ -114,16 +115,13 @@ export default function MattersList() {
             const meta = TYPE_META[m.matter_type] || { label: m.matter_type, color: '#64748B', icon: '📁' };
             const statusMeta = STATUS_META[m.status] || { label: m.status, color: '#64748B' };
             return (
-              <div key={m.matter_id}
+              <div className="sheet sheet-go" key={m.matter_id}
                 onClick={() => navigate(`/matters/${m.matter_id}`)}
-                style={{ background: '#fff', borderRadius: 12, border: '1px solid #E2E8F0', padding: '16px 20px',
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 16,
-                  boxShadow: '0 1px 4px rgba(0,0,0,.05)', transition: 'box-shadow .15s' }}
-                onMouseEnter={e => e.currentTarget.style.boxShadow = '0 4px 16px rgba(27,37,89,.1)'}
-                onMouseLeave={e => e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,.05)'}>
+                style={{ background: '#fff', padding: '16px 20px',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 16 }}>
                 <div style={{ width: 44, height: 44, borderRadius: 10, background: meta.color + '18',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>
-                  {meta.icon}
+                  {withIcon(meta.icon)}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>

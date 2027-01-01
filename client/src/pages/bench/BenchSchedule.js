@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import BenchNav from '../../components/bench/BenchNav';
 import { C, TIERS, SERVICES, DISCLAIMER, BenchAvatar, TierBadge, JudgeName, benchFetch } from './benchConstants';
+import Icon, { withIcon } from '../../components/Icon';
 
 function DiscStrip() {
   return (
     <div style={{ background: 'rgba(196,152,42,.06)', borderBottom: `1px solid ${C.borderGold}`, padding: '8px 48px' }}>
-      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}>⚖ {DISCLAIMER}</p>
+      <p style={{ fontSize: 12, color: C.gray, maxWidth: 1100, margin: '0 auto', lineHeight: 1.5 }}><Icon e="⚖" /> {DISCLAIMER}</p>
     </div>
   );
 }
@@ -46,7 +47,7 @@ export default function BenchSchedule() {
   useEffect(() => {
     // Enforce login requirement
     if (!token) {
-      navigate('/login', { state: { from: `/bench/schedule/${judgeId}` } });
+      navigate('/login', { replace: true, state: { from: `/bench/schedule/${judgeId}`, message: 'Sign in to book a judge session' } });
       return;
     }
 
@@ -60,12 +61,13 @@ export default function BenchSchedule() {
   }, [judgeId, token, navigate]);
 
   // Re-fetch blocked slots when date changes
-  useEffect(() => {
+  const loadBlocked = () => {
     if (!form.selected_date || !judgeId) return;
     benchFetch(`/judges/${judgeId}/slots?date=${form.selected_date}`)
       .then(s => setSlots(prev => ({ ...prev, blocked_slots: s.blocked_slots })))
       .catch(() => {});
-  }, [form.selected_date, judgeId]);
+  };
+  useEffect(loadBlocked, [form.selected_date, judgeId]);
 
   async function handleSubmit() {
     if (isFull) return setError('This judge is fully booked for the month. Please choose another judge.');
@@ -83,10 +85,7 @@ export default function BenchSchedule() {
         preferred_slot: form.selected_slot,
         session_format: form.session_format,
       };
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
       
       const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
       const res = await fetch(`${API_BASE}/bench/bookings`, {
@@ -95,8 +94,16 @@ export default function BenchSchedule() {
         body: JSON.stringify(payload),
       });
       
+      if (res.status === 401) {
+        // Session expired: sign in again and come back here
+        localStorage.removeItem('clearcase_token');
+        localStorage.removeItem('clearcase_user');
+        navigate('/login', { replace: true, state: { from: `/bench/schedule/${judgeId}`, message: 'Your session has expired. Sign in to finish booking.' } });
+        return;
+      }
       if (!res.ok) {
         const data = await res.json();
+        if (res.status === 409) { setF({ selected_slot: '' }); loadBlocked(); }
         throw new Error(data.error || 'Booking failed');
       }
       
@@ -129,14 +136,6 @@ export default function BenchSchedule() {
 
   const t = TIERS[judge.tier] || TIERS.junior;
   const isFull = judge.slots_left === 0;
-
-  const inputStyle = {
-    background: C.charcoalMid, border: `1px solid ${C.border}`, borderRadius: 3,
-    padding: '11px 14px', fontSize: 14, width: '100%', fontFamily: "'Jost',sans-serif",
-    outline: 'none', color: C.parchment,
-  };
-
-  const labelStyle = { fontSize: 10, fontWeight: 700, color: C.gold, textTransform: 'uppercase', letterSpacing: '.1em', display: 'block', marginBottom: 6 };
 
   return (
     <div style={{ fontFamily: "'Jost',sans-serif", background: C.ink, color: C.parchment, minHeight: '100vh' }}>
@@ -171,7 +170,7 @@ export default function BenchSchedule() {
                 ['📹', 'Your session', 'Video or phone call with the retired judge at the time you choose.'],
               ].map(([icon, title, desc]) => (
                 <div key={title} style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 24, marginBottom: 6 }}>{icon}</div>
+                  <div style={{ fontSize: 24, marginBottom: 6 }}>{withIcon(icon)}</div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: C.parchment, marginBottom: 4 }}>{title}</div>
                   <div style={{ fontSize: 11, color: C.gray, lineHeight: 1.55 }}>{desc}</div>
                 </div>
@@ -193,7 +192,7 @@ export default function BenchSchedule() {
               {SERVICES.map(s => (
                 <div key={s.id} onClick={() => setF({ service_type: s.id })}
                   style={{ display: 'flex', gap: 13, alignItems: 'center', padding: 12, borderRadius: 3, cursor: 'pointer', transition: 'all .15s', border: `1.5px solid ${form.service_type === s.id ? C.gold : C.border}`, background: form.service_type === s.id ? 'rgba(196,152,42,.07)' : 'transparent' }}>
-                  <span style={{ fontSize: 20 }}>{s.icon}</span>
+                  <span style={{ fontSize: 20 }}>{withIcon(s.icon)}</span>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: C.parchment }}>{s.name}</div>
                     <div style={{ fontSize: 11, color: C.gray, marginTop: 1 }}>{s.dur}</div>
@@ -211,7 +210,7 @@ export default function BenchSchedule() {
             {/* Date picker */}
             <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 4, padding: 20 }}>
               <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 15, color: C.parchment, marginBottom: 12 }}>2. Preferred date</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 5 }}>
+              <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 5 }}>
                 {slots.available_dates.map(date => {
                   const d = new Date(date + 'T12:00:00');
                   const day = d.toLocaleDateString('en-IN', { weekday: 'short' });
@@ -228,7 +227,7 @@ export default function BenchSchedule() {
               </div>
               {form.selected_date && (
                 <div style={{ marginTop: 10, padding: 8, background: C.charcoalMid, borderRadius: 2, fontSize: 11, color: C.gray }}>
-                  📅 {fmt(form.selected_date)} selected
+                  <Icon e="📅" /> {fmt(form.selected_date)} selected
                 </div>
               )}
             </div>
@@ -236,7 +235,7 @@ export default function BenchSchedule() {
             {/* Time slot picker */}
             <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 4, padding: 20 }}>
               <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 15, color: C.parchment, marginBottom: 12 }}>3. Preferred time</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <div className="keep-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                 {(slots.time_slots || []).map(slot => {
                   const isBlocked = slots.blocked_slots.includes(slot);
                   const isSel = form.selected_slot === slot;
@@ -259,7 +258,7 @@ export default function BenchSchedule() {
               {[{ t: 'video', i: '📹', l: 'Video Call' }, { t: 'phone', i: '📞', l: 'Phone Call' }].map(o => (
                 <div key={o.t} onClick={() => setF({ session_format: o.t })}
                   style={{ flex: 1, padding: 14, borderRadius: 2, textAlign: 'center', cursor: 'pointer', transition: 'all .15s', border: `1px solid ${form.session_format === o.t ? C.gold : C.border}`, background: form.session_format === o.t ? 'rgba(196,152,42,.09)' : 'transparent' }}>
-                  <div style={{ fontSize: 22, marginBottom: 5 }}>{o.i}</div>
+                  <div style={{ fontSize: 22, marginBottom: 5 }}>{withIcon(o.i)}</div>
                   <div style={{ fontSize: 13, fontWeight: 600, color: form.session_format === o.t ? C.gold : C.grayLight }}>{o.l}</div>
                 </div>
               ))}
@@ -268,28 +267,6 @@ export default function BenchSchedule() {
               Note: You do not upload documents at this stage. The intake team collects all information from you on the call and prepares the case brief for the judge.
             </p>
           </div>
-
-          {/* 5. Details — only if not logged in */}
-          {!token && (
-            <div style={{ background: C.charcoal, border: `1px solid ${C.border}`, borderRadius: 4, padding: 20, marginBottom: 14 }}>
-              <h3 style={{ fontFamily: "'EB Garamond',serif", fontSize: 15, color: C.parchment, marginBottom: 12 }}>5. Your details</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
-                <div>
-                  <label style={labelStyle}>Full Name *</label>
-                  <input value={form.guest_name} onChange={e => setF({ guest_name: e.target.value })} placeholder="Your full name" style={inputStyle} />
-                </div>
-                <div>
-                  <label style={labelStyle}>Mobile Number *</label>
-                  <input value={form.guest_phone} onChange={e => setF({ guest_phone: e.target.value })} placeholder="+91 XXXXX XXXXX" style={inputStyle} />
-                </div>
-              </div>
-              <div>
-                <label style={labelStyle}>Email (optional)</label>
-                <input value={form.guest_email} onChange={e => setF({ guest_email: e.target.value })} placeholder="your@email.com" style={inputStyle} />
-              </div>
-              <p style={{ fontSize: 11, color: C.gray, marginTop: 10, lineHeight: 1.5 }}>Your mobile number is how the intake team will reach you to schedule the call.</p>
-            </div>
-          )}
 
           {/* Consent */}
           <div style={{ background: 'rgba(196,152,42,.06)', border: `1px solid ${C.borderGold}`, borderRadius: 3, padding: 14, marginBottom: 16 }}>

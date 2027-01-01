@@ -1,5 +1,8 @@
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
+// Photos in lists come as links on the server, such as /api/advocates/…/photo
+export const photoUrl = (photo) => (photo?.startsWith('/api/') ? API_BASE.replace(/\/api\/?$/, '') + photo : photo);
+
 async function apiFetch(endpoint, options = {}) {
   const token = localStorage.getItem('clearcase_token');
   const headers = {
@@ -9,25 +12,50 @@ async function apiFetch(endpoint, options = {}) {
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
-  if (res.status === 401) {
-    localStorage.removeItem('clearcase_token');
-    localStorage.removeItem('clearcase_user');
-    window.location.href = '/login';
+  const isAuthCall = endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
+  // Only treat a 401 as an expired session when we actually sent a token;
+  // a wrong password at login must show its error instead of reloading the page.
+  // keepSession: a background check must not send someone away from the page they are using.
+  if (res.status === 401 && token && !isAuthCall && !options.keepSession) {
+    // An old request answered late must not end a session that started after it was sent
+    if (localStorage.getItem('clearcase_token') === token) {
+      localStorage.removeItem('clearcase_token');
+      localStorage.removeItem('clearcase_user');
+      sessionStorage.setItem('clearcase_session_ended', '1'); // the login page says why they are there
+      window.location.href = '/login';
+    }
     throw new Error('Session expired');
   }
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Request failed');
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { data });
   return data;
 }
 
+// Sent with requests whose answer has changed, so the server can ask older open pages to refresh instead of
+// letting them misread it (server/lib/pageVersion.js)
+const PAGE_VERSION = 2;
+
 export const api = {
   // Auth
-  guestBook: (data) => apiFetch('/auth/guest-book', { method: 'POST', body: JSON.stringify(data) }),
-  createConsultationRequest: (data) => apiFetch('/consultations/requests', { method: 'POST', body: JSON.stringify(data) }),
-  register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  createConsultationRequest: (data) => apiFetch('/consultations/requests', { method: 'POST', body: JSON.stringify({ ...data, page_version: PAGE_VERSION }) }),
+  register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ ...data, page_version: PAGE_VERSION }) }),
+  resendCode: (code_id) => apiFetch('/auth/code/resend', { method: 'POST', body: JSON.stringify({ code_id }) }),
+  forgotPassword: (email) => apiFetch('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (data) => apiFetch('/auth/password/reset', { method: 'POST', body: JSON.stringify(data) }),
+  verifyRegistration: (data) => apiFetch('/auth/register/verify', { method: 'POST', body: JSON.stringify(data) }),
   login: (data) => apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   logout: () => apiFetch('/auth/logout', { method: 'POST' }),
   getMe: () => apiFetch('/auth/me'),
+
+  // Profile (every role: view/edit own details)
+  getProfile: () => apiFetch('/profile'),
+  updateProfile: (data) => apiFetch('/profile', { method: 'PATCH', body: JSON.stringify(data) }),
+  changePassword: (data) => apiFetch('/profile/password', { method: 'POST', body: JSON.stringify(data) }),
 
   // Dashboard
   getDashboard: () => apiFetch('/dashboard'),
@@ -111,6 +139,34 @@ export const api = {
   createInvoice: (data) => apiFetch('/invoices', { method: 'POST', body: JSON.stringify(data) }),
   updateInvoiceStatus: (id, status) => apiFetch(`/invoices/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
+  getInvoiceTargets: () => apiFetch('/invoices/targets'),
+  downloadInvoice: async (id, number = 'invoice') => {
+    const res = await fetch(`${API_BASE}/invoices/${id}/pdf`, { headers: { Authorization: `Bearer ${localStorage.getItem('clearcase_token')}` } });
+    if (!res.ok) throw new Error('Could not download the invoice');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await res.blob());
+    link.download = `${number}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  },
+
+  // UPI payments
+  getFees: () => apiFetch('/payments/fees'),
+  getPayTo: () => apiFetch('/payments/pay-to'),
+  getBookingToPay: (id) => apiFetch(`/payments/order/${id}`),
+  submitBookingPayment: (id, utr) => apiFetch(`/payments/order/${id}`, { method: 'POST', body: JSON.stringify({ utr }) }),
+  failBookingPayment: (id) => apiFetch(`/payments/order/${id}/failed`, { method: 'POST' }),
+  getPaymentAccess: () => apiFetch('/payments/access', { keepSession: true }),
+  getPaymentSettings: () => apiFetch('/payments/settings'),
+  savePaymentSettings: (data) => apiFetch('/payments/settings', { method: 'PUT', body: JSON.stringify(data) }),
+  getMyPayments: () => apiFetch('/payments/mine'),
+  getInvoiceToPay: (id) => apiFetch(`/payments/invoice/${id}`),
+  submitPayment: (id, utr) => apiFetch(`/payments/invoice/${id}`, { method: 'POST', body: JSON.stringify({ utr }) }),
+  getPayments: () => apiFetch('/payments'),
+  getRefunds: () => apiFetch('/payments/refunds'),
+  recordRefund: (id, reference) => apiFetch(`/payments/refunds/${id}`, { method: 'PATCH', body: JSON.stringify({ reference }) }),
+  reviewPayment: (id, data) => apiFetch(`/payments/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+
   // Clients
   getClients: () => apiFetch('/clients'),
   getClient: (id) => apiFetch(`/clients/${id}`),
@@ -137,17 +193,22 @@ export const api = {
   getTeam: () => apiFetch('/users'),
   updateTeamMember: (id, data) => apiFetch(`/users/team/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   getNotifications: () => apiFetch('/users/notifications'),
-  getUnreadNotifCount: () => apiFetch('/users/notifications/unread-count'),
+  getUnreadNotifCount: () => apiFetch('/users/notifications/unread-count', { keepSession: true }),
+  markAllNotifsRead: () => apiFetch('/users/notifications/read-all', { method: 'PATCH' }),
   markNotifRead: (id) => apiFetch(`/users/notifications/${id}/read`, { method: 'PATCH' }),
 
   // Consultation Requests & Sessions
   getConsultationRequests: () => apiFetch('/consultations/requests'),
+  requestUrgentHelp: (data) => apiFetch('/consultations/urgent', { method: 'POST', body: JSON.stringify(data) }),
   getMyConsultationRequests: () => apiFetch('/consultations/my-requests'),
   getAdvocateConsultationRequests: (advocateId) => apiFetch(`/consultations/requests/${advocateId}`),
-  updateConsultationRequestStatus: (requestId, status) => apiFetch(`/consultations/requests/${requestId}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  updateConsultationRequestStatus: (requestId, status, reason) => apiFetch(`/consultations/requests/${requestId}`, { method: 'PUT', body: JSON.stringify({ status, reason }) }),
+  updateConsultationSession: (sessionId, data) => apiFetch(`/consultations/sessions/${sessionId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   scheduleConsultationRequest: (requestId, data) => apiFetch(`/consultations/requests/${requestId}/schedule`, { method: 'POST', body: JSON.stringify(data) }),
   getConsultationSessions: (advocateId) => apiFetch(`/consultations/sessions/${advocateId}`),
-  getConsultationSession: (sessionId) => apiFetch(`/consultations/sessions/${sessionId}/details`),
+  getConsultationSession: (sessionId) => apiFetch(`/consultations/${sessionId}/details`),
+  joinConsultation: (sessionId) => apiFetch(`/consultations/${sessionId}/join`),
+  joinBenchSession: (bookingId) => apiFetch(`/bench/bookings/${bookingId}/join`),
   getAllConsultationSessions: () => apiFetch('/consultations/sessions'),
   createConsultationSession: (data) => apiFetch('/consultations/sessions', { method: 'POST', body: JSON.stringify(data) }),
 

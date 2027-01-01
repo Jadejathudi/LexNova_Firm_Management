@@ -2,6 +2,7 @@ const express = require('express');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { getAuthUrl, handleAuthCallback, isCalendarConfigured } = require('../googleCalendar');
+const { fail } = require('../lib/errors');
 
 module.exports = function () {
   const router = express.Router();
@@ -17,7 +18,7 @@ module.exports = function () {
       const url = getAuthUrl();
       res.json({ url });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      fail(res, err);
     }
   });
 

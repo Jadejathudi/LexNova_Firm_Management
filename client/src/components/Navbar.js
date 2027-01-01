@@ -1,21 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { homeFor, CRM_PAGE_ROLES, CHAT_ROLES } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../utils/api';
+import { useUnread } from '../context/UnreadContext';
+import NavIcons, { UnreadBadge } from './NavIcons';
+import PayIcon from './PayIcon';
 import Logo from './Logo';
+import Icon, { withIcon } from './Icon';
 
 export default function Navbar() {
-  const { user, logout, isInternal } = useAuth();
+  const { user, logout, isInternal, canCheckPayments } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [notifCount, setNotifCount] = useState(0);
+  const { count, messages } = useUnread();
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (user) {
-      api.getUnreadNotifCount().then(d => setNotifCount(d?.count || 0)).catch(() => {});
-    }
-  }, [user, location]);
 
   // Close mobile menu on route change
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
@@ -33,27 +31,37 @@ export default function Navbar() {
     { to: '/dashboard', label: 'Dashboard', exact: true },
   ];
 
+  const paymentLinks = canCheckPayments ? [{ to: '/crm/payments', label: 'Payments' }] : [];
+
   const advocateLinks = [
     { to: '/advocate-dashboard', label: 'Dashboard', exact: true },
     { to: '/crm/matters', label: 'Matters' },
     { to: '/crm/cases', label: 'Filed Cases' },
+    ...paymentLinks,
   ];
 
-  const partnerLinks = [
+  const staffLinks = [
     { to: '/crm', label: 'Dashboard', exact: true },
     { to: '/crm/matters', label: 'Matters' },
+    { to: '/crm/cases', label: 'Filed Cases' },
     { to: '/crm/clients', label: 'Clients' },
-    ...(['managing_partner', 'advisor'].includes(user.role) ? [{ to: '/crm/team', label: 'Team' }] : []),
-    ...(['managing_partner', 'billing'].includes(user.role) ? [{ to: '/crm/finance', label: 'Finance' }] : []),
+    { to: '/crm/consultations', label: 'Bookings' },
+    { to: '/crm/team', label: 'Team' },
+    { to: '/crm/finance', label: 'Finance' },
+  ].filter(l => (CRM_PAGE_ROLES[l.to] || []).includes(user.role)).concat(paymentLinks);
+
+  const judgeLinks = [
+    { to: '/judge/dashboard', label: 'My Sessions', exact: true },
+    { to: '/profile', label: 'Profile', exact: true },
   ];
 
-  const links = isInternal
-    ? (user.role.includes('advocate') ? advocateLinks : partnerLinks)
-    : clientLinks;
+  const links = user.role === 'judge'
+    ? judgeLinks
+    : isInternal
+      ? (user.role.includes('advocate') ? advocateLinks : staffLinks)
+      : clientLinks;
 
-  const brandTo = isInternal
-    ? (user.role.includes('advocate') ? '/advocate-dashboard' : '/crm')
-    : '/';
+  const brandTo = isInternal || user.role === 'judge' ? homeFor(user.role) : '/';
 
   return (
     <>
@@ -68,21 +76,16 @@ export default function Navbar() {
         <div className="navbar-links">
           {links.map(({ to, label, exact }) => (
             <Link key={to} to={to} className={isLinkActive(to, exact) ? 'active' : ''}>
-              {label}
+              {withIcon(label)}
             </Link>
           ))}
         </div>
 
         {/* Right side */}
         <div className="navbar-user">
-          <Link
-            to={isInternal ? (user.role.includes('advocate') ? '/advocate-dashboard' : '/crm') : '/dashboard'}
-            className="notif-badge"
-            style={{ color: 'white', textDecoration: 'none' }}
-          >
-            🔔{notifCount > 0 && <span className="count">{notifCount}</span>}
-          </Link>
-          <span className="user-info">{user.full_name}</span>
+          <PayIcon />
+          <NavIcons />
+          <Link to="/profile" className="user-info" title="My profile" style={{ color: 'inherit', textDecoration: 'none' }}>{user.full_name}</Link>
           <button className="logout-btn" onClick={logout}>Logout</button>
 
           {/* Hamburger (mobile only) */}
@@ -100,10 +103,12 @@ export default function Navbar() {
       <div className={`navbar-mobile-drawer${menuOpen ? ' open' : ''}`}>
         {links.map(({ to, label, exact }) => (
           <Link key={to} to={to} className={isLinkActive(to, exact) ? 'active' : ''}>
-            {label}
+            {withIcon(label)}
           </Link>
         ))}
-        <Link to="/profile" style={{ color: 'rgba(255,255,255,.6)' }}>👤 Profile</Link>
+        {CHAT_ROLES.includes(user.role) && <Link to="/chat" className={isLinkActive('/chat') ? 'active' : ''}><Icon e="💬" /> Chat<UnreadBadge count={messages} /></Link>}
+        <Link to="/notifications" className={isLinkActive('/notifications') ? 'active' : ''}><Icon e="🔔" /> Notifications<UnreadBadge count={count} /></Link>
+        <Link to="/profile" style={{ color: 'rgba(255,255,255,.6)' }}><Icon e="👤" /> Profile</Link>
         <a
           href="#logout"
           onClick={e => { e.preventDefault(); logout(); }}
@@ -116,7 +121,7 @@ export default function Navbar() {
       {/* Compliance banner */}
       <div className="navbar-compliance">
         <p>
-          ⚖ ClearCase is a legal technology platform, not a law firm. Advocates are independently enrolled with Bar Councils.{' '}
+          <Icon e="⚖" /> ClearCase is a legal technology platform, not a law firm. Advocates are independently enrolled with Bar Councils.{' '}
           <button onClick={() => navigate('/compliance')}>View full compliance notice</button>
         </p>
       </div>

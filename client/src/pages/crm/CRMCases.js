@@ -19,7 +19,8 @@ export default function CRMCases() {
   const [newCase, setNewCase] = useState({ client_id: '', matter_type: 'civil', title: '', description: '', court_name: '', urgency: 'standard' });
 
   useEffect(() => {
-    Promise.all([api.getCases(), api.getClients().catch(() => [])])
+    // Billing may not read client records, so skip that call for billing
+    Promise.all([api.getCases(), user?.role === 'billing' ? [] : api.getClients().catch(() => [])])
       .then(([c, cl]) => { setCases(c); setClients(cl); })
       .catch(console.error)
       .finally(() => setLoading(false));

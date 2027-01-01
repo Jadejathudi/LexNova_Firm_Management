@@ -1,18 +1,29 @@
 {
   "version": 2,
-  "builds": [{ "src": "index.js", "use": "@vercel/node" }],
+  "regions": ["sin1"],
+  "builds": [
+    {
+      "src": "index.js",
+      "use": "@vercel/node"
+    }
+  ],
   "routes": [
     {
       "src": "/(.*)",
-      "methods": ["OPTIONS"],
-      "headers": {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type,Authorization",
-        "Access-Control-Max-Age": "86400"
-      },
-      "status": 204
-    },
-    { "src": "/(.*)", "dest": "/index.js" }
-  ]
+      "dest": "/index.js"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/reminders/run",
+      "schedule": "0 12 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "develop": true
+    }
+  }
 }

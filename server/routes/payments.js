@@ -3,16 +3,16 @@ const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
 const { notify } = require('../lib/notify');
-const { loadSettings, inr } = require('../lib/paymentSettings');
+const { loadSettings, inr, REVIEWER_CHOICES, reviewRoles } = require('../lib/paymentSettings');
 const createBookings = require('../lib/bookings');
 const { REFUND_ROLES } = require('../lib/sessions');
 
 // Direct UPI payments. Clients pay the firm's own UPI ID, number or QR code outside ClearCase and
 // enter the reference number (UTR). UPI does not tell us that money arrived, so an invoice becomes
-// paid, or a booking confirmed, only when the managing partner or billing has found the payment in
-// the firm's account. What confirming a booking does is in lib/bookings.js.
+// paid, or a booking confirmed, only when someone has found the payment in the firm's account: the
+// managing partner, or a role they chose on their profile (billing at first). What confirming a
+// booking does is in lib/bookings.js.
 
-const REVIEW_ROLES = ['managing_partner', 'billing'];
 const MAX_QR_BYTES = 1024 * 1024;
 const MAX_FEE = 100000; // most banks allow this much a day by UPI
 
@@ -25,7 +25,8 @@ function isQrImage(value) {
 function readSettings(body = {}) {
   const text = (key) => String(body[key] ?? '').trim() || null;
   const s = { is_enabled: body.is_enabled === true, payee_name: text('payee_name'), upi_id: text('upi_id'), mobile: text('mobile'), qr_image: text('qr_image'),
-    consultation_fee: Number(body.consultation_fee), urgent_fee: Number(body.urgent_fee), invoice_name: text('invoice_name'), invoice_address: text('invoice_address') };
+    consultation_fee: Number(body.consultation_fee), urgent_fee: Number(body.urgent_fee), invoice_name: text('invoice_name'), invoice_address: text('invoice_address'),
+    urgent_message: text('urgent_message'), booking_message: text('booking_message'), on_call_user_id: text('on_call_user_id'), review_roles: body.review_roles };
   if (s.payee_name && s.payee_name.length > 100) return { error: 'Keep the account name under 100 characters' };
   if (s.upi_id && !/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/.test(s.upi_id)) return { error: 'Enter a valid UPI ID, such as name@bank' };
   if (s.mobile && !/^[6-9]\d{9}$/.test(s.mobile)) return { error: 'Enter a valid 10-digit mobile number' };
@@ -38,6 +39,9 @@ function readSettings(body = {}) {
   }
   if (s.invoice_name && s.invoice_name.length > 100) return { error: 'Keep the invoice name under 100 characters' };
   if (s.invoice_address && s.invoice_address.length > 300) return { error: 'Keep the invoice address under 300 characters' };
+  if ((s.urgent_message?.length || 0) > 200 || (s.booking_message?.length || 0) > 200) return { error: 'Keep each message to clients under 200 characters' };
+  if (!Array.isArray(s.review_roles) || s.review_roles.some(r => !REVIEWER_CHOICES.includes(r))) return { error: 'Choose who can check payments. Refresh the page if you do not see the choices.' };
+  s.review_roles = [...new Set(s.review_roles)];
   return { settings: s };
 }
 
@@ -48,8 +52,8 @@ module.exports = function (sql) {
   // GET /fees — what a booking costs, for the public pages
   router.get('/fees', async (req, res, next) => {
     try {
-      const { can_pay, consultation_fee, urgent_fee } = await loadSettings(sql);
-      res.json({ enabled: can_pay, consultation_fee, urgent_fee });
+      const { can_pay, consultation_fee, urgent_fee, urgent_message, booking_message } = await loadSettings(sql);
+      res.json({ enabled: can_pay, consultation_fee, urgent_fee, urgent_message, booking_message });
     } catch (err) { next(err); }
   });
 
@@ -60,6 +64,22 @@ module.exports = function (sql) {
 
   const peopleWith = async (roles) =>
     (await sql`SELECT user_id FROM users WHERE is_active = 1 AND role = ANY(${roles})`).map(u => u.user_id);
+  const reviewers = async () => peopleWith(reviewRoles(await loadSettings(sql)));
+
+  // Read every time, so a change by the managing partner counts at once
+  const canReview = async (user) => user.role === 'managing_partner'
+    || (REVIEWER_CHOICES.includes(user.role) && reviewRoles(await loadSettings(sql)).includes(user.role));
+  const requireReviewer = async (req, res, next) => {
+    try {
+      if (await canReview(req.user)) return next();
+      res.status(403).json({ error: 'Your role cannot check payments. The managing partner can change this on their profile.' });
+    } catch (err) { next(err); }
+  };
+
+  // GET /access — whether to show this person the payments page
+  router.get('/access', async (req, res, next) => {
+    try { res.json({ can_review: await canReview(req.user) }); } catch (err) { next(err); }
+  });
 
   // The invoice when it belongs to this client and has been sent to them
   async function findOwnInvoice(user, invoiceId) {
@@ -75,7 +95,7 @@ module.exports = function (sql) {
 
   async function findOwnOrder(user, orderId) {
     const [order] = await sql`
-      SELECT o.*, o.hold_until > NOW() AS is_held, u.full_name AS advocate_name
+      SELECT o.*, GREATEST(0, EXTRACT(EPOCH FROM o.hold_until - NOW()))::int AS seconds_left, u.full_name AS advocate_name
       FROM booking_orders o
       LEFT JOIN advocates a ON a.advocate_id = o.advocate_id
       LEFT JOIN users u ON u.user_id = a.user_id
@@ -93,13 +113,13 @@ module.exports = function (sql) {
     const utr = String(body?.utr ?? '').replace(/\s/g, '');
     return /^\d{12}$/.test(utr) ? utr : null;
   };
-  const BAD_UTR = 'Enter the 12-digit UPI reference number (UTR) from your UPI app';
+  const BAD_UTR = 'Enter the 12-digit UPI transaction number (UTR) from your UPI app';
 
   // Turns the payment table's own rules into messages
   function sendPaymentError(err, res, next) {
     if (err.code === '23505' && String(err.constraint).startsWith('invoice_payments_')) {
       const waiting = err.constraint !== 'invoice_payments_utr_once';
-      return res.status(409).json({ error: waiting ? 'We are already checking your payment' : 'That reference number has already been used. Please check it and try again.' });
+      return res.status(409).json({ error: waiting ? 'We are already checking your payment' : 'That transaction number has already been used. Please check it and try again.' });
     }
     if (err.status) return res.status(err.status).json({ error: err.message, ...err.extra });
     next(err);
@@ -115,21 +135,29 @@ module.exports = function (sql) {
     const { settings: s, error } = readSettings(req.body);
     if (error) return res.status(400).json({ error });
     try {
+      if (s.on_call_user_id) {
+        const [advocate] = await sql`SELECT 1 FROM users WHERE user_id = ${s.on_call_user_id} AND is_active = 1 AND role IN ('senior_advocate', 'junior_advocate')`;
+        if (!advocate) return res.status(400).json({ error: 'The advocate on call is no longer on the team. Choose another one.' });
+      }
       await sql.transaction([
         sql`
-          INSERT INTO payment_settings (id, is_enabled, payee_name, upi_id, mobile, qr_image, consultation_fee, urgent_fee, invoice_name, invoice_address, updated_by)
-          VALUES ('firm', ${s.is_enabled}, ${s.payee_name}, ${s.upi_id}, ${s.mobile}, ${s.qr_image}, ${s.consultation_fee}, ${s.urgent_fee}, ${s.invoice_name}, ${s.invoice_address}, ${req.user.user_id})
+          INSERT INTO payment_settings (id, is_enabled, payee_name, upi_id, mobile, qr_image, consultation_fee, urgent_fee, invoice_name, invoice_address,
+            review_roles, urgent_message, booking_message, on_call_user_id, updated_by)
+          VALUES ('firm', ${s.is_enabled}, ${s.payee_name}, ${s.upi_id}, ${s.mobile}, ${s.qr_image}, ${s.consultation_fee}, ${s.urgent_fee}, ${s.invoice_name}, ${s.invoice_address},
+            ${s.review_roles}, ${s.urgent_message}, ${s.booking_message}, ${s.on_call_user_id}, ${req.user.user_id})
           ON CONFLICT (id) DO UPDATE SET
             is_enabled = EXCLUDED.is_enabled, payee_name = EXCLUDED.payee_name, upi_id = EXCLUDED.upi_id,
             mobile = EXCLUDED.mobile, qr_image = EXCLUDED.qr_image,
             consultation_fee = EXCLUDED.consultation_fee, urgent_fee = EXCLUDED.urgent_fee,
-            invoice_name = EXCLUDED.invoice_name, invoice_address = EXCLUDED.invoice_address, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
+            invoice_name = EXCLUDED.invoice_name, invoice_address = EXCLUDED.invoice_address,
+            review_roles = EXCLUDED.review_roles, urgent_message = EXCLUDED.urgent_message, booking_message = EXCLUDED.booking_message,
+            on_call_user_id = EXCLUDED.on_call_user_id, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
         audit(req, 'UPDATE_PAYMENT_SETTINGS', 'payment_settings', 'firm'),
       ]);
       // These details decide where clients' money goes, so a change nobody expected must be noticed
       await notify(sql, await peopleWith(['managing_partner']), {
         title: 'Payment details changed', type: 'account', path: '/profile', button: 'Check the details',
-        message: `${req.user.full_name} changed the payment details, such as the UPI ID clients pay to or the fees. If you did not expect this, check them now.`,
+        message: `${req.user.full_name} changed the payment details, such as the UPI ID clients pay to, the fees, who can check payments or who is on call. If you did not expect this, check them now.`,
       });
       res.json(await loadSettings(sql));
     } catch (err) { next(err); }
@@ -139,6 +167,7 @@ module.exports = function (sql) {
   // bookings that are waiting for a payment or being checked
   router.get('/mine', requireRole('client'), async (req, res, next) => {
     try {
+      await bookings.failExpired();
       const [settings, payments, orders] = await Promise.all([
         loadSettings(sql),
         sql`
@@ -149,12 +178,12 @@ module.exports = function (sql) {
           WHERE c.user_id = ${req.user.user_id}
           ORDER BY p.invoice_id, p.created_at DESC`,
         sql`
-          SELECT o.order_id, o.kind, o.amount, o.status, o.scheduled_date, o.scheduled_time, u.full_name AS advocate_name,
-                 EXISTS (SELECT 1 FROM invoice_payments p WHERE p.order_id = o.order_id AND p.status = 'rejected') AS was_rejected
+          SELECT o.order_id, o.kind, o.amount, o.status, o.scheduled_date, o.scheduled_time, o.fail_reason, u.full_name AS advocate_name
           FROM booking_orders o
           LEFT JOIN advocates a ON a.advocate_id = o.advocate_id
           LEFT JOIN users u ON u.user_id = a.user_id
-          WHERE o.user_id = ${req.user.user_id} AND (o.status = 'checking' OR (o.status = 'awaiting_payment' AND o.hold_until > NOW()))
+          WHERE o.user_id = ${req.user.user_id} AND (o.status IN ('checking', 'awaiting_payment')
+            OR (o.status = 'failed' AND o.fail_reason IS NOT NULL AND o.failed_at > NOW() - INTERVAL '3 days'))
           ORDER BY o.created_at DESC`,
       ]);
       res.json({ enabled: settings.can_pay, orders, payments: Object.fromEntries(payments.map(p => [p.invoice_id, p.status])) });
@@ -187,8 +216,8 @@ module.exports = function (sql) {
       await sql`
         INSERT INTO invoice_payments (payment_id, invoice_id, submitted_by, amount, utr)
         VALUES (${uuidv4()}, ${invoice.invoice_id}, ${req.user.user_id}, ${Number(invoice.total_amount).toFixed(2)}, ${utr})`;
-      await notify(sql, await peopleWith(REVIEW_ROLES), {
-        title: 'UPI payment to check', type: 'invoice', path: '/crm/finance', button: 'Check the payment',
+      await notify(sql, await reviewers(), {
+        title: 'UPI payment to check', type: 'invoice', path: '/crm/payments', button: 'Check the payment',
         message: `${req.user.full_name} says they paid ${inr(invoice.total_amount)} for ${invoice.invoice_number}. UTR ${utr}. Check that it reached your account.`,
       });
       res.status(201).json({ status: 'submitted' });
@@ -198,13 +227,15 @@ module.exports = function (sql) {
   // GET /order/:id — everything the page for paying before a booking shows
   router.get('/order/:id', requireRole('client'), async (req, res, next) => {
     try {
+      await bookings.failExpired(req.params.id);
       const order = await findOwnOrder(req.user, req.params.id);
       if (!order) return res.status(404).json({ error: 'Booking not found' });
-      const [pay_to, [payment]] = await Promise.all([
+      const [settings, pay_to, [payment]] = await Promise.all([
+        loadSettings(sql),
         payTo(),
         sql`SELECT utr, status, reject_reason, created_at FROM invoice_payments WHERE order_id = ${order.order_id} ORDER BY created_at DESC LIMIT 1`,
       ]);
-      res.json({ order, payment: payment || null, pay_to });
+      res.json({ order, payment: payment || null, pay_to, reply_message: order.kind === 'urgent' ? settings.urgent_message : settings.booking_message });
     } catch (err) { next(err); }
   });
 
@@ -217,21 +248,30 @@ module.exports = function (sql) {
       if (!order) return res.status(404).json({ error: 'Booking not found' });
       await bookings.reportPayment(order, req.user.user_id, utr);
       const urgent = order.kind === 'urgent';
-      await notify(sql, await peopleWith(REVIEW_ROLES), {
-        title: urgent ? 'Urgent Help payment to check' : 'Consultation payment to check', type: 'invoice', path: '/crm/finance', button: 'Check the payment',
-        message: `${req.user.full_name} says they paid ${inr(order.amount)} for ${urgent ? 'urgent help' : `a consultation with ${order.advocate_name || 'an advocate'}`}. UTR ${utr}. ${urgent ? 'They are waiting for a call, so please check it now.' : 'The booking is confirmed when you confirm the payment.'}`,
+      await notify(sql, await reviewers(), {
+        email: !urgent, // urgent help alerts the team in the app only
+        title: urgent ? 'Urgent Help payment to check' : 'Consultation payment to check', type: 'invoice', path: '/crm/payments', button: 'Check the payment',
+        message: `${req.user.full_name} says they paid ${inr(order.amount)} for ${urgent ? 'urgent help' : `a consultation with ${order.advocate_name || 'an advocate'}`}. UTR ${utr}. ${urgent ? 'They are waiting for our call, so please check it now.' : 'The booking is confirmed when you confirm the payment.'}`,
       });
       res.status(201).json({ status: 'submitted' });
     } catch (err) { sendPaymentError(err, res, next); }
   });
 
+  // POST /order/:id/failed — the payment failed, or the client's app shows no transaction number
+  router.post('/order/:id/failed', requireRole('client'), async (req, res, next) => {
+    try {
+      await bookings.giveUp(req.params.id, req.user.user_id);
+      res.json({ status: 'failed' });
+    } catch (err) { sendPaymentError(err, res, next); }
+  });
+
   // GET / — payments clients have reported, those waiting first
-  router.get('/', requireRole(...REVIEW_ROLES), async (req, res, next) => {
+  router.get('/', requireReviewer, async (req, res, next) => {
     try {
       res.json(await sql`
         SELECT p.payment_id, p.invoice_id, p.amount, p.utr, p.status, p.reject_reason, p.reviewed_at, p.created_at,
                i.invoice_number, u.full_name AS client_name, r.full_name AS reviewed_by_name,
-               o.order_id, o.kind, o.scheduled_date, o.scheduled_time, o.details, au.full_name AS advocate_name
+               o.order_id, o.kind, o.scheduled_date, o.scheduled_time, o.details->>'phone' AS phone, au.full_name AS advocate_name
         FROM invoice_payments p
         JOIN users u ON p.submitted_by = u.user_id
         LEFT JOIN invoices i ON p.invoice_id = i.invoice_id
@@ -284,7 +324,7 @@ module.exports = function (sql) {
 
   // PATCH /:id — { status: 'confirmed' } or { status: 'rejected', reason }.
   // For a consultation whose time was lost, confirm with { new_date, new_time } agreed with the client.
-  router.patch('/:id', requireRole(...REVIEW_ROLES), async (req, res, next) => {
+  router.patch('/:id', requireReviewer, async (req, res, next) => {
     const { status } = req.body || {};
     const reason = String(req.body?.reason ?? '').trim();
     if (!['confirmed', 'rejected'].includes(status)) return res.status(400).json({ error: 'Invalid status' });

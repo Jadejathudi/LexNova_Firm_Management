@@ -33,6 +33,7 @@ import CRMCases from './pages/crm/CRMCases';
 import CRMClients from './pages/crm/CRMClients';
 import CRMTeam from './pages/crm/CRMTeam';
 import CRMFinance from './pages/crm/CRMFinance';
+import CRMPayments from './pages/crm/CRMPayments';
 import CRMConsultations from './pages/crm/CRMConsultations';
 import MattersList from './pages/matters/MattersList';
 import MatterDetail from './pages/matters/MatterDetail';
@@ -236,6 +237,8 @@ function AppRoutes() {
         <Route path="clients" element={<CrmPage path="/crm/clients"><CRMClients /></CrmPage>} />
         <Route path="team" element={<CrmPage path="/crm/team"><CRMTeam /></CrmPage>} />
         <Route path="finance" element={<CrmPage path="/crm/finance"><CRMFinance /></CrmPage>} />
+        {/* Open to the roles the managing partner chose; the server refuses the others */}
+        <Route path="payments" element={<CRMPayments />} />
         <Route path="consultations" element={<CrmPage path="/crm/consultations"><CRMConsultations /></CrmPage>} />
         <Route path="bench" element={<CrmPage path="/crm/bench"><CRMBench /></CrmPage>} />
       </Route>

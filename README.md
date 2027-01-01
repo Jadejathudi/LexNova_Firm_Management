@@ -169,15 +169,21 @@ Never commit database backups or passwords.
 ### UPI Payment Endpoints
 Clients pay the firm's own UPI ID, number or QR code, then enter the reference number. Staff confirm it by hand. The database tables it needs are added automatically on deploy (see Database Updates).
 
-A client's consultation or Urgent Help request waits in `booking_orders` until its payment is confirmed. Confirming creates the booking, its matter and a paid invoice, and sends the client one email with the invoice attached (`server/lib/bookings.js`). A time is held for 30 minutes while the client pays. Staff book without paying. UPI payments are on unless the managing partner turns them off on their profile, but clients can book only once the account name and a UPI ID, mobile number or QR code are saved there.
+A client's consultation or Urgent Help request waits in `booking_orders` until its payment is confirmed. Confirming creates the booking, its matter and a paid invoice, and sends the client one email with the invoice attached (`server/lib/bookings.js`). Staff book without paying.
 
-- `GET /api/payments/fees` - Consultation and Urgent Help fees (public)
-- `GET`, `PUT /api/payments/settings` - UPI details, fees, and the name and address on invoices (managing partner)
+A booking is `awaiting_payment` for 30 minutes while its time is held, `checking` once the client enters the transaction number, then `confirmed` or `failed`. It fails when no number arrives in time, the client says the payment did not work, or staff do not find the money. The time is then free again and the client is told by email and in the app. A client who did pay can still enter the number on a failed booking. Bookings that ran out of time are failed within about a minute of any request to the server, and by the daily reminders job.
+
+UPI payments are on by default and use the firm's details in `server/lib/paymentSettings.js` until the managing partner saves others on their profile. There they also choose which roles can check payments (billing at first), the messages clients see about when we get back to them, and the advocate on call. Urgent Help alerts go to the managing partner and the advocate on call, in the app only.
+
+- `GET /api/payments/fees` - Consultation and Urgent Help fees, and the messages to clients (public)
+- `GET`, `PUT /api/payments/settings` - UPI details, fees, messages, roles that check payments, advocate on call, and the name and address on invoices (managing partner)
 - `POST /api/consultations/requests`, `POST /api/consultations/urgent` - Ask for a booking; returns `order_id` to pay for (client)
 - `GET`, `POST /api/payments/order/:id` - Booking and UPI details; report a payment (client)
+- `POST /api/payments/order/:id/failed` - The payment did not work, so fail the booking (client)
 - `GET`, `POST /api/payments/invoice/:id` - Invoice and UPI details; report a payment (client)
-- `GET /api/payments/mine` - Payment status of the client's invoices, and bookings waiting for payment
-- `GET /api/payments`, `PATCH /api/payments/:id` - Reported payments; mark received or not received (managing partner, billing)
+- `GET /api/payments/mine` - Payment status of the client's invoices, and bookings being paid, checked or recently failed
+- `GET /api/payments/access` - Whether the signed-in person can check payments
+- `GET /api/payments`, `PATCH /api/payments/:id` - Reported payments; mark received or not received (managing partner and the roles they chose)
 - `GET /api/payments/refunds`, `PATCH /api/payments/refunds/:id` - Refunds for cancelled consultations; record that one was sent (managing partner, billing)
 - `GET /api/invoices/:id/pdf` - Download an invoice
 - `POST /api/invoices` - Raise an invoice for a case (`matter_id`) or a matter (`light_matter_id`). No GST is added for now. The due date can't be in the past

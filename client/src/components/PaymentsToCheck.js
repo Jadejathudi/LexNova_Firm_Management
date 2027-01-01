@@ -7,7 +7,7 @@ const when = (v) => new Date(v).toLocaleString('en-IN', { day: 'numeric', month:
 const slot = (p) => new Date(`${p.scheduled_date}T${p.scheduled_time}:00+05:30`).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 // What the money is for: a booking waiting to be confirmed, or an invoice
 const paidFor = (p) => {
-  if (p.kind === 'urgent') return `Urgent Help, call ${p.details.phone}`;
+  if (p.kind === 'urgent') return `Urgent Help, call ${p.phone}`;
   if (p.kind === 'consultation') return `Consultation with ${p.advocate_name || 'an advocate'}, ${slot(p)}`;
   return p.invoice_number;
 };
@@ -71,9 +71,10 @@ function Waiting({ payment, onDone }) {
           <div className="form-group" style={{ marginBottom: 10 }}>
             <label htmlFor={`why-${payment.payment_id}`}>Message to the client</label>
             <input id={`why-${payment.payment_id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} required />
+            {payment.kind && <div className="ui-muted" style={{ marginTop: 6 }}>The booking fails{payment.kind === 'consultation' ? ', its time is free again,' : ''} and the client is told by email and in the app.</div>}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="btn btn-sm btn-danger" disabled={busy}>Tell the client</button>
+            <button type="submit" className="btn btn-sm btn-danger" disabled={busy}>{payment.kind ? 'Fail the booking' : 'Tell the client'}</button>
             <button type="button" className="btn btn-sm btn-line" disabled={busy} onClick={() => setRejecting(false)}>Cancel</button>
           </div>
         </form>
@@ -89,7 +90,7 @@ export default function PaymentsToCheck({ payments, onDone }) {
   const checked = payments.filter((p) => p.status !== 'submitted');
   if (payments.length === 0) return null;
   return (
-    <Section title={`UPI payments to check (${waiting.length})`} subtitle="Find each UTR and amount in your bank or UPI app before you confirm. A UTR alone does not prove payment. Confirming a booking also creates its matter and invoice, and emails the client">
+    <Section title={`UPI payments to check (${waiting.length})`} subtitle="Find each UTR and amount in your bank or UPI app before you confirm. A number alone does not prove payment. Confirming a booking also creates its matter and invoice, and emails the client">
       {waiting.length === 0 && <div className="ui-muted">Nothing to check.</div>}
       {waiting.map((p) => <Waiting key={p.payment_id} payment={p} onDone={onDone} />)}
       {checked.length > 0 && (

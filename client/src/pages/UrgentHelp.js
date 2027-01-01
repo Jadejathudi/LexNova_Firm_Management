@@ -68,7 +68,7 @@ export default function UrgentHelp() {
           <div style={{ textAlign: 'center', marginBottom: '26px' }}>
             <div style={{ display: 'inline-flex', background: 'rgba(220,38,38,.15)', border: '1px solid rgba(220,38,38,.4)', borderRadius: '20px', padding: '6px 18px', marginBottom: '14px', color: '#FCA5A5', fontSize: '13px', fontWeight: 700 }}><Icon e="🚨" /> URGENT ASSISTANCE</div>
             <h1 style={{ color: '#fff', fontSize: '26px', fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", marginBottom: '8px' }}>Need urgent legal help?</h1>
-            <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Tell us what happened and pay {fees ? inr(fees.urgent_fee) : 'the fee'} by UPI. An advocate will call you within 10 to 25 minutes of us confirming the payment.</p>
+            <p style={{ color: MUTED, fontSize: '14px', lineHeight: 1.7 }}>Tell us what happened and pay {fees ? inr(fees.urgent_fee) : 'the fee'} by UPI, then enter the transaction number. {fees?.urgent_message}</p>
           </div>
 
           {blocked ? (
@@ -96,7 +96,7 @@ export default function UrgentHelp() {
               <button onClick={() => navigate('/login', { state: { from: '/urgent', message: 'Sign in to send your urgent request' } })} style={BUTTON}>Sign in to continue →</button>
             </div>
           )}
-          <p style={{ color: MUTED, fontSize: '12px', lineHeight: 1.7, textAlign: 'center', marginBottom: '16px' }}>Payments are checked {SUPPORT_HOURS}. A payment made outside these hours is confirmed when we reopen. ClearCase is not a law firm and does not give legal advice.</p>
+          <p style={{ color: MUTED, fontSize: '12px', lineHeight: 1.7, textAlign: 'center', marginBottom: '16px' }}>ClearCase is not a law firm and does not give legal advice.</p>
           <CallUs />
         </div>
       </div>

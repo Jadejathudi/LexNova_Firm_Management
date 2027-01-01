@@ -84,15 +84,18 @@ export default function Dashboard() {
       </div>
 
       {upi.orders.map(o => (
-        <div key={o.order_id} className="notice" style={{ background: 'var(--warn-bg)', color: '#7A5A1A', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div key={o.order_id} className="notice" style={{ ...(o.status === 'failed' ? { background: 'var(--danger-bg)', color: '#8B2B25' } : { background: 'var(--warn-bg)', color: '#7A5A1A' }), marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <span>
             <strong>{o.kind === 'urgent' ? 'Urgent Help' : `Consultation with ${o.advocate_name || 'an advocate'}`}</strong>
             {o.kind === 'consultation' && ` · ${formatDate(o.scheduled_date)}, ${formatTime12h(o.scheduled_time)}`} · ₹{Number(o.amount).toLocaleString('en-IN')}
-            {o.status === 'awaiting_payment' && (o.was_rejected ? ' · We could not confirm your payment' : ' · Not booked until you pay')}
+            {o.status === 'awaiting_payment' && ' · Not booked until you pay'}
+            {o.status === 'failed' && <div>{o.fail_reason}</div>}
           </span>
-          {o.status === 'checking'
-            ? <span className="badge badge-pending">Payment being checked</span>
-            : <button className="btn btn-primary btn-sm" onClick={() => navigate(`/pay/booking/${o.order_id}`)}>{o.was_rejected ? 'Check the number' : 'Finish paying'}</button>}
+          <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            {o.status === 'checking' && <span className="badge badge-pending">Payment being checked</span>}
+            {o.status === 'failed' && <span className="badge badge-overdue">Booking failed</span>}
+            <button className={`btn btn-sm ${o.status === 'awaiting_payment' ? 'btn-primary' : 'btn-line'}`} onClick={() => navigate(`/pay/booking/${o.order_id}`)}>{o.status === 'awaiting_payment' ? 'Finish paying' : 'View'}</button>
+          </span>
         </div>
       ))}
 

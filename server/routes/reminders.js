@@ -1,12 +1,14 @@
 const express = require('express');
 const crypto = require('crypto');
 const createReminders = require('../lib/reminders');
+const createBookings = require('../lib/bookings');
 
 const digest = (value) => crypto.createHash('sha256').update(value).digest();
 
 module.exports = function (sql) {
   const router = express.Router();
   const sendReminders = createReminders(sql);
+  const { failExpired } = createBookings(sql);
 
   // GET /api/reminders/run — called once a day by Vercel Cron (see vercel.json), which
   // sends CRON_SECRET as a bearer token. Any other scheduler can call it the same way.
@@ -17,7 +19,8 @@ module.exports = function (sql) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
     try {
-      res.json({ sent: await sendReminders() });
+      const failed = await failExpired(); // in case nobody has visited the site since
+      res.json({ sent: await sendReminders(), failed });
     } catch (err) {
       console.error('[REMINDERS]', err);
       res.status(500).json({ error: 'Failed to send reminders' });

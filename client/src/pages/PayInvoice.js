@@ -28,7 +28,7 @@ export default function PayInvoice() {
   const checking = due && payment?.status === 'submitted';
 
   return (
-    <div className="page-with-nav ui-page" style={{ maxWidth: 720 }}>
+    <div className="page-with-nav ui-page" style={{ maxWidth: due && !checking ? 900 : 720 }}>
       {back}
       <Section
         title={`Invoice ${invoice.invoice_number}`}
@@ -56,6 +56,7 @@ export default function PayInvoice() {
         <UpiPay
           amount={invoice.total_amount}
           note={invoice.invoice_number}
+          forWhat={`Invoice ${invoice.invoice_number}`}
           payTo={payTo}
           payment={payment}
           onSubmit={async (utr) => { await api.submitPayment(invoiceId, utr); await load(); }}

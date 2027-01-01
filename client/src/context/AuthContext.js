@@ -61,10 +61,21 @@ export function AuthProvider({ children }) {
   };
 
   const isInternal = user && !['client', 'judge'].includes(user.role);
+
+  // Whether to show the payments page. The managing partner chooses the roles, so the server is asked.
+  const [canCheckPayments, setCanCheckPayments] = useState(false);
+  const userId = user?.user_id;
+  useEffect(() => {
+    let live = true;
+    setCanCheckPayments(false);
+    if (userId && isInternal) api.getPaymentAccess().then(d => { if (live) setCanCheckPayments(d.can_review); }).catch(() => {});
+    return () => { live = false; };
+  }, [userId, isInternal]);
+
   const isPartner = user && user.role === 'managing_partner';
 
   return (
-    <AuthContext.Provider value={{ user, login, verifyRegistration, logout, clearSession, updateUser, loading, isInternal, isPartner }}>
+    <AuthContext.Provider value={{ user, login, verifyRegistration, logout, clearSession, updateUser, loading, isInternal, isPartner, canCheckPayments }}>
       {children}
     </AuthContext.Provider>
   );

@@ -8,7 +8,7 @@ import Logo from './Logo';
 import Icon, { withIcon } from './Icon';
 
 export default function Navbar() {
-  const { user, logout, isInternal } = useAuth();
+  const { user, logout, isInternal, canCheckPayments } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { count, messages } = useUnread();
@@ -30,10 +30,13 @@ export default function Navbar() {
     { to: '/dashboard', label: 'Dashboard', exact: true },
   ];
 
+  const paymentLinks = canCheckPayments ? [{ to: '/crm/payments', label: 'Payments' }] : [];
+
   const advocateLinks = [
     { to: '/advocate-dashboard', label: 'Dashboard', exact: true },
     { to: '/crm/matters', label: 'Matters' },
     { to: '/crm/cases', label: 'Filed Cases' },
+    ...paymentLinks,
   ];
 
   const staffLinks = [
@@ -44,7 +47,7 @@ export default function Navbar() {
     { to: '/crm/consultations', label: 'Bookings' },
     { to: '/crm/team', label: 'Team' },
     { to: '/crm/finance', label: 'Finance' },
-  ].filter(l => (CRM_PAGE_ROLES[l.to] || []).includes(user.role));
+  ].filter(l => (CRM_PAGE_ROLES[l.to] || []).includes(user.role)).concat(paymentLinks);
 
   const judgeLinks = [
     { to: '/judge/dashboard', label: 'My Sessions', exact: true },

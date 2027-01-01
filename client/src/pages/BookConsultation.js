@@ -556,7 +556,7 @@ export default function BookConsultation() {
             >
               {submitting ? 'Submitting…' : paying ? 'Continue to payment →' : 'Book consultation →'}
             </button>
-            {paying && !closed && <p style={{ color: GRAY, fontSize: '13px', textAlign: 'center', margin: '12px 0 0' }}>We hold this time for 30 minutes while you pay by UPI. Your booking is confirmed once we have checked the payment.</p>}
+            {paying && !closed && <p style={{ color: GRAY, fontSize: '13px', textAlign: 'center', margin: '12px 0 0' }}>Next, scan our UPI QR code and enter the transaction number. We hold this time for 30 minutes. {fees?.booking_message}</p>}
 
           </div>
         </div>

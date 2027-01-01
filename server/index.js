@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const { sql } = require('./db/client');
 const { inputError } = require('./lib/errors');
+const { inBackground } = require('./lib/background');
 
 const app = express();
 app.disable('x-powered-by');
@@ -17,6 +18,18 @@ app.use(require('./lib/cors'));
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+
+// Bookings nobody paid for in time fail within about a minute of any visit to the site, because Vercel's
+// own schedule runs only once a day. The visitor does not wait for it.
+const { failExpired } = require('./lib/bookings')(sql);
+let lastSweep = 0;
+app.use('/api', (req, res, next) => {
+  if (Date.now() - lastSweep > 60000) {
+    lastSweep = Date.now();
+    inBackground(failExpired(), '[BOOKINGS] Failing unpaid bookings');
+  }
+  next();
+});
 
 // API Routes
 app.use('/api/auth',          require('./routes/auth')(sql));

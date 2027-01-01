@@ -17,6 +17,7 @@ function linkFor(role, { type, title }, found) {
   }
   if (type === 'consultation') return title === 'Consultation Request Declined' ? '/advocates' : BOOKINGS_PAGE[role] || null;
   if (type === 'invoice') {
+    if (role !== 'client' && title.endsWith('payment to check')) return '/crm/payments';
     if (role === 'client') return found?.kind === 'invoice' ? `/pay/${found.id}` : '/dashboard';
     return ['managing_partner', 'billing'].includes(role) ? '/crm/finance' : null;
   }

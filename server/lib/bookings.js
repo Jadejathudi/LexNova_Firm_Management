@@ -1,5 +1,9 @@
-// Bookings clients pay for. A client's request waits in booking_orders. When the managing partner or
-// billing confirms the payment, the booking, its matter and its paid invoice are created together.
+// Bookings clients pay for. A client's request waits in booking_orders:
+//   awaiting_payment  the client has 30 minutes to pay and enter the transaction number
+//   checking          staff are looking for the payment
+//   confirmed         found: the booking, its matter and its paid invoice are created together
+//   failed            no transaction number in time, or the payment was not found. The time is free again.
+// A client who did pay can still enter the number on a failed booking, which goes back to checking.
 const { v4: uuidv4 } = require('uuid');
 const { generateMeetUrl } = require('../googleCalendar');
 const { insertWithNumber } = require('./numbering');
@@ -9,8 +13,9 @@ const { loadSettings, issuedBy, inr } = require('./paymentSettings');
 const { invoiceAttachment } = require('./invoicePdf');
 
 const DESK_ROLES = ['managing_partner', 'advisor', 'reception'];
+const NO_NUMBER = 'We did not receive a UPI transaction number in time.';
+const CLIENT_FAILED = 'You told us that the payment failed or that you have no transaction number.';
 const HOLD = '30 minutes';
-const CALL_WITHIN = '10 to 25 minutes';
 
 // Types the matters table accepts for a consultation ('bench' is reserved for Bench bookings)
 const MATTER_TYPES = ['corporate', 'tax', 'immigration', 'criminal', 'civil', 'family', 'real_estate'];
@@ -72,11 +77,38 @@ module.exports = function (sql) {
     return settings;
   }
 
-  // Lets go of this client's earlier times that they have not reported a payment for
+  // A client who starts another booking gives up the one they have not paid for. They did that themselves,
+  // so nobody writes to them and there is no fail_reason.
   const releaseUnpaid = (userId, kind) => sql`
-    UPDATE booking_orders b SET hold_until = NOW()
-    WHERE b.user_id = ${userId} AND b.kind = ${kind} AND b.status = 'awaiting_payment' AND b.hold_until > NOW()
-      AND NOT EXISTS (SELECT 1 FROM invoice_payments p WHERE p.order_id = b.order_id)`;
+    UPDATE booking_orders SET status = 'failed', failed_at = NOW(), hold_until = LEAST(hold_until, NOW())
+    WHERE user_id = ${userId} AND kind = ${kind} AND status = 'awaiting_payment'`;
+
+  // The email and in-app notification about a booking that failed
+  const tellFailed = (orders) => Promise.all(orders.map((o) => notify(sql, o.user_id, {
+    title: 'Booking failed', type: 'consultation', path: `/pay/booking/${o.order_id}`, button: 'View booking',
+    message: `Your ${o.kind === 'urgent' ? 'urgent help request' : `consultation on ${formatWhen(o.scheduled_date, o.scheduled_time)}`} is not booked. ${o.fail_reason} If money has left your account, open the booking and enter the transaction number so we can check it. Otherwise, please book again.`,
+  })));
+
+  // Fails bookings whose time to pay has run out: one of them, or all. Each row changes once, so the
+  // client is told once even when several requests do this at the same moment.
+  async function failExpired(orderId = null) {
+    const failed = await sql`
+      UPDATE booking_orders SET status = 'failed', failed_at = NOW(), fail_reason = ${NO_NUMBER}
+      WHERE status = 'awaiting_payment' AND hold_until <= NOW() AND (${orderId}::text IS NULL OR order_id = ${orderId}::text)
+      RETURNING order_id, user_id, kind, scheduled_date, scheduled_time, fail_reason`;
+    await tellFailed(failed);
+    return failed.length;
+  }
+
+  // The client says the payment failed, or that their app shows no transaction number
+  async function giveUp(orderId, userId) {
+    const failed = await sql`
+      UPDATE booking_orders SET status = 'failed', failed_at = NOW(), hold_until = LEAST(hold_until, NOW()), fail_reason = ${CLIENT_FAILED}
+      WHERE order_id = ${orderId} AND user_id = ${userId} AND status = 'awaiting_payment'
+      RETURNING order_id, user_id, kind, scheduled_date, scheduled_time, fail_reason`;
+    if (failed.length === 0) throw problem(409, 'This booking is no longer waiting for a payment. Please refresh the page.');
+    await tellFailed(failed);
+  }
 
   // Holds the time while the client pays. Returns the order's id.
   async function orderConsultation(userId, advocateId, slot, details) {
@@ -107,7 +139,7 @@ module.exports = function (sql) {
       releaseUnpaid(userId, 'urgent'),
       sql`
         INSERT INTO booking_orders (order_id, kind, user_id, amount, hold_until, details)
-        VALUES (${id}, 'urgent', ${userId}, ${urgent_fee}, NOW() + INTERVAL '24 hours', ${JSON.stringify(details)}::jsonb)`,
+        VALUES (${id}, 'urgent', ${userId}, ${urgent_fee}, NOW() + INTERVAL '30 minutes', ${JSON.stringify(details)}::jsonb)`,
     ]);
     return id;
   }
@@ -119,22 +151,41 @@ module.exports = function (sql) {
     const [, , saved] = await sql.transaction([
       lockAdvocate(sql, order.advocate_id || order.order_id),
       start === null
-        ? sql`UPDATE booking_orders SET status = 'checking' WHERE order_id = ${order.order_id} AND status = 'awaiting_payment'`
+        ? sql`UPDATE booking_orders SET status = 'checking', fail_reason = NULL, failed_at = NULL WHERE order_id = ${order.order_id} AND status IN ('awaiting_payment', 'failed')`
         : sql(`
-          UPDATE booking_orders b SET status = 'checking',
+          UPDATE booking_orders b SET status = 'checking', fail_reason = NULL, failed_at = NULL,
             hold_until = CASE WHEN b.hold_until > NOW() OR NOT ${takenSql({ advocate: 'b.advocate_id', date: 'b.scheduled_date', time: 'b.scheduled_time', exceptOrder: 'b.order_id' })}
                               THEN $2::timestamptz ELSE b.hold_until END
-          WHERE b.order_id = $1 AND b.status = 'awaiting_payment'`, [order.order_id, start]),
+          WHERE b.order_id = $1 AND b.status IN ('awaiting_payment', 'failed')`, [order.order_id, start]),
       sql`
         INSERT INTO invoice_payments (payment_id, order_id, submitted_by, amount, utr)
         SELECT ${uuidv4()}, order_id, ${userId}::text, amount, ${utr}::text FROM booking_orders WHERE order_id = ${order.order_id} AND status = 'checking'
         RETURNING payment_id`,
     ]);
     if (saved.length === 0) throw problem(409, 'This booking is already confirmed');
+
+    const urgent = order.kind === 'urgent';
+    const settings = await loadSettings(sql);
+    await Promise.all([
+      notify(sql, userId, {
+        title: urgent ? 'Urgent Help: payment being checked' : 'Booking received: payment being checked', type: 'consultation',
+        path: `/pay/booking/${order.order_id}`, button: 'View booking',
+        message: `We have your transaction number ${utr} for ${urgent ? 'urgent help' : `your consultation on ${formatWhen(order.scheduled_date, order.scheduled_time)}`}, ${inr(order.amount)}. We are checking the payment. ${urgent ? settings.urgent_message : settings.booking_message} Please do not pay again.`,
+      }),
+      urgent && notify(sql, await onCall(settings), {
+        title: 'Urgent Help: be ready to call', type: 'alert', email: false,
+        message: 'A client has asked for urgent help and we are checking their payment. You are on call, so please be ready. You will get their number as soon as the payment is confirmed.',
+      }),
+    ]);
   }
 
-  // Not received: the client has 24 hours to correct the number, or until the consultation if that is
-  // sooner. A time that was already lost is not taken back.
+  // The advocate the managing partner put on call, while they still work here
+  async function onCall(settings) {
+    const [user] = await sql`SELECT user_id FROM users WHERE user_id = ${settings.on_call_user_id} AND is_active = 1 AND role IN ('senior_advocate', 'junior_advocate')`;
+    return user?.user_id || null;
+  }
+
+  // Not received: the booking fails and its time is free for others
   async function rejectPayment(paymentId, reviewerId, reason) {
     const [done] = await sql`
       WITH reviewed AS (
@@ -142,17 +193,11 @@ module.exports = function (sql) {
         WHERE payment_id = ${paymentId} AND status = 'submitted' RETURNING order_id
       )
       UPDATE booking_orders b
-      SET status = 'awaiting_payment',
-          hold_until = CASE WHEN b.kind = 'consultation' THEN LEAST(b.hold_until, NOW() + INTERVAL '24 hours') ELSE NOW() + INTERVAL '24 hours' END
+      SET status = 'failed', failed_at = NOW(), hold_until = LEAST(b.hold_until, NOW()), fail_reason = ${reason}::text
       FROM reviewed WHERE b.order_id = reviewed.order_id
-      RETURNING b.order_id, b.user_id, b.kind, b.hold_until`;
+      RETURNING b.order_id, b.user_id, b.kind, b.scheduled_date, b.scheduled_time, b.fail_reason`;
     if (!done) throw problem(409, 'This payment has already been checked');
-    const held = new Date(done.hold_until) > new Date();
-    const until = new Date(done.hold_until).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-    await notify(sql, done.user_id, {
-      title: 'Payment not confirmed', type: 'invoice', path: `/pay/booking/${done.order_id}`, button: 'Check the number',
-      message: `We could not confirm your payment for ${done.kind === 'urgent' ? 'urgent help' : 'your consultation'}: ${reason} ${held ? `If you have paid, enter the correct reference number before ${until} IST.` : 'Please contact us if you have paid.'}`,
-    });
+    await tellFailed([done]);
   }
 
   // Received: creates the booking, matter and paid invoice in one step, or none of them.
@@ -179,6 +224,7 @@ module.exports = function (sql) {
     const clientId = order.client_id || uuidv4();
     const sessionId = consultation ? uuidv4() : null;
     const matterId = uuidv4(), invoiceId = uuidv4();
+    const onCallId = consultation ? null : await onCall(settings);
     const description = consultation
       ? `${MODE[d.mode]} consultation with ${advocate.full_name}, ${formatWhen(slot.date, slot.time)} (30 minutes)`
       : 'Urgent legal help: call from an advocate';
@@ -207,6 +253,8 @@ module.exports = function (sql) {
           sql`
             INSERT INTO matters (matter_id, matter_ref, client_id, user_id, matter_type, title, status, brief, created_by)
             VALUES (${matterId}, ${matterRef}, ${clientId}, ${order.user_id}, ${matterFieldsFor(d.matter_type).type}, ${'Urgent help: ' + d.description.slice(0, 80)}, 'open', ${matterFieldsFor(d.matter_type, d.description).brief}, ${order.user_id})`,
+          // So the advocate on call can open the matter
+          ...(onCallId ? [sql`INSERT INTO matter_advocates (id, matter_id, advocate_id) VALUES (${uuidv4()}, ${matterId}, ${onCallId})`] : []),
         ]),
       sql`
         INSERT INTO invoices (invoice_id, light_matter_id, client_id, invoice_number, amount_base, gst_amount, total_amount, billing_type, status, due_date, paid_at, description, issued_by)
@@ -252,20 +300,20 @@ module.exports = function (sql) {
         tellInvoice,
       ]);
     } else {
-      const desk = await sql`SELECT user_id FROM users WHERE is_active = 1 AND role = ANY(${DESK_ROLES})`;
-      const message = `Your payment is confirmed. An advocate will call you on ${d.phone} within ${CALL_WITHIN}.`;
+      const partners = await sql`SELECT user_id FROM users WHERE is_active = 1 AND role = 'managing_partner'`;
+      const message = `Your payment is confirmed and an advocate will call you on ${d.phone}. ${settings.urgent_message}`;
       await Promise.all([
         notify(sql, order.user_id, { title: 'Urgent help confirmed', type: 'consultation', path: `/matters/${matterId}`, button: 'View details', message, lines: [message, paid], attachments }),
-        notify(sql, desk.map(u => u.user_id), {
-          title: 'Urgent Help Request', type: 'consultation', path: '/crm/consultations', button: 'Open bookings',
-          message: `${order.full_name} (${d.phone}) has paid for an urgent call about a ${d.matter_type.replace('_', ' ')} matter. An advocate must call within ${CALL_WITHIN}. Matter ${matterRef}.`,
+        notify(sql, [...partners.map(u => u.user_id), onCallId], {
+          title: 'Urgent Help: call now', type: 'alert', email: false,
+          message: `${order.full_name} (${d.phone}) has paid for an urgent call about a ${d.matter_type.replace('_', ' ')} matter. ${onCallId ? 'The advocate on call should phone them now.' : 'No advocate is on call, so please arrange the call now.'} They were told: "${settings.urgent_message}" Matter ${matterRef}.`,
         }),
         tellInvoice,
       ]);
     }
   }
 
-  return { orderConsultation, orderUrgentHelp, reportPayment, rejectPayment, confirmPayment };
+  return { orderConsultation, orderUrgentHelp, reportPayment, rejectPayment, confirmPayment, failExpired, giveUp };
 };
 
 Object.assign(module.exports, { DESK_ROLES, problem, consultationStatements, bookedMessage });

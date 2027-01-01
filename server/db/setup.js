@@ -1,6 +1,9 @@
 /**
- * Creates ClearCase's tables in an empty PostgreSQL database. It adds no accounts or other rows,
- * and changes nothing that already exists.
+ * Creates ClearCase's tables and the managing partner's account. It adds no other rows,
+ * and changes nothing that already exists: an account that is there keeps its password.
+ *
+ * The account's password comes from MANAGING_PARTNER_PASSWORD in server/.env (at least 8 characters).
+ * This repository can be public, so never write the password or its hash in this file.
  *
  *   node db/setup.js                        use DATABASE_URL from server/.env
  *   node db/setup.js --url "postgres://..." use another database
@@ -13,11 +16,15 @@
  * Otherwise it uses @neondatabase/serverless, which only works with Neon.
  */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });
+const bcrypt = require('bcryptjs');
+const { v4: uuidv4 } = require('uuid');
 
 if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DB_SETUP !== 'true') {
   console.error('Refusing to run server/db/setup.js in production. Set ALLOW_DB_SETUP=true to override.');
   process.exit(1);
 }
+
+const MANAGING_PARTNER = { full_name: 'Prashanth Kumar', email: 'prashanth@clearcase.in', phone: '9876543210' };
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS public.\"advocate_availability\" (\n  \"availability_id\" text NOT NULL,\n  \"advocate_id\" text NOT NULL,\n  \"day_of_week\" text NOT NULL,\n  \"is_available\" smallint DEFAULT 1,\n  \"start_time\" text DEFAULT '09:00'::text,\n  \"end_time\" text DEFAULT '18:00'::text,\n  \"created_at\" timestamp with time zone DEFAULT now(),\n  CONSTRAINT \"advocate_availability_pkey\" PRIMARY KEY (availability_id),\n  CONSTRAINT \"advocate_availability_day_of_week_check\" CHECK ((day_of_week = ANY (ARRAY['Mon'::text, 'Tue'::text, 'Wed'::text, 'Thu'::text, 'Fri'::text, 'Sat'::text, 'Sun'::text]))),\n  CONSTRAINT \"advocate_availability_advocate_id_day_of_week_key\" UNIQUE (advocate_id, day_of_week)\n)",
@@ -103,6 +110,20 @@ const FOREIGN_KEYS = [
 
 const STATEMENTS = [...SCHEMA, ...FOREIGN_KEYS];
 
+// query(text, params) resolves to rows. Returns what happened, for the console.
+async function addManagingPartner(query) {
+  const { full_name, email, phone } = MANAGING_PARTNER;
+  const [existing] = await query('SELECT role, is_active FROM users WHERE LOWER(email) = $1', [email]);
+  if (existing) return `${email} is already there (${existing.role}, ${existing.is_active ? 'active' : 'switched off'}). Not changed.`;
+  const password = process.env.MANAGING_PARTNER_PASSWORD || '';
+  if (password.length < 8) return `${email} was NOT added. Set MANAGING_PARTNER_PASSWORD (at least 8 characters) in server/.env and run this again.`;
+  const added = await query(
+    `INSERT INTO users (user_id, full_name, email, phone, role, password_hash)
+     VALUES ($1, $2, $3, $4, 'managing_partner', $5) ON CONFLICT DO NOTHING RETURNING user_id`,
+    [uuidv4(), full_name, email, phone, bcrypt.hashSync(password, 10)]);
+  return added.length ? `${email} was added.` : `${email} was NOT added: another account has the phone number ${phone}.`;
+}
+
 function toSql() {
   return [
     '-- ClearCase database tables',
@@ -129,6 +150,7 @@ async function create(url) {
       await client.query("SET TIME ZONE 'UTC'");
       for (const s of STATEMENTS) await client.query(s);
       await client.query('COMMIT');
+      console.log(`Managing partner: ${await addManagingPartner(async (text, params) => (await client.query(text, params)).rows)}`);
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       throw err;
@@ -143,6 +165,7 @@ async function create(url) {
   const { neon } = require('@neondatabase/serverless');
   const sql = neon(url);
   await sql.transaction([sql("SET TIME ZONE 'UTC'"), ...STATEMENTS.map(s => sql(s))]);
+  console.log(`Managing partner: ${await addManagingPartner((text, params) => sql(text, params))}`);
   return 'neon-http';
 }
 
@@ -161,4 +184,4 @@ if (require.main === module) {
   main().catch(err => { console.error('Setup failed:', err.message || err); process.exit(1); });
 }
 
-module.exports = { SCHEMA, FOREIGN_KEYS, toSql };
+module.exports = { SCHEMA, FOREIGN_KEYS, MANAGING_PARTNER, toSql };

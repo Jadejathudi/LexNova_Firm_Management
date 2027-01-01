@@ -122,7 +122,7 @@ ClearCase is a comprehensive legal services platform designed to connect clients
 
 4. **Set up the database**
 
-   Create `server/.env` with `DATABASE_URL` and `JWT_SECRET`, then:
+   Create `server/.env` with `DATABASE_URL`, `JWT_SECRET` and `MANAGING_PARTNER_PASSWORD`, then:
    ```bash
    cd ../server
    npm run setup
@@ -149,7 +149,7 @@ ClearCase is a comprehensive legal services platform designed to connect clients
 
 ### First Account
 
-Sign up in the app, then set that account's `role` to `managing_partner` in the `users` table. The managing partner adds the rest of the team in the app.
+`npm run setup` adds the managing partner named in `server/db/setup.js`, with the password in `MANAGING_PARTNER_PASSWORD`. It never changes an account that already exists, and deploys don't run it. The managing partner adds the rest of the team in the app.
 
 Never commit database backups or passwords.
 

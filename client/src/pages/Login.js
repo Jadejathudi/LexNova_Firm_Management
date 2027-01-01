@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { homeFor } from '../utils/roleHome';
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +16,9 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
 
   const from = location.state?.from || null;
-  const message = location.state?.message || null;
+  const [sessionEnded] = useState(() => sessionStorage.getItem('clearcase_session_ended') === '1');
+  useEffect(() => sessionStorage.removeItem('clearcase_session_ended'), []);
+  const message = location.state?.message || (sessionEnded ? 'Your session has ended. Please sign in again.' : null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

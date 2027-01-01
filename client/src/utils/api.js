@@ -17,9 +17,13 @@ async function apiFetch(endpoint, options = {}) {
   // a wrong password at login must show its error instead of reloading the page.
   // keepSession: a background check must not send someone away from the page they are using.
   if (res.status === 401 && token && !isAuthCall && !options.keepSession) {
-    localStorage.removeItem('clearcase_token');
-    localStorage.removeItem('clearcase_user');
-    window.location.href = '/login';
+    // An old request answered late must not end a session that started after it was sent
+    if (localStorage.getItem('clearcase_token') === token) {
+      localStorage.removeItem('clearcase_token');
+      localStorage.removeItem('clearcase_user');
+      sessionStorage.setItem('clearcase_session_ended', '1'); // the login page says why they are there
+      window.location.href = '/login';
+    }
     throw new Error('Session expired');
   }
   let data;

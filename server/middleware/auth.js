@@ -26,9 +26,15 @@ async function authenticateToken(req, res, next) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
 
+  // A 401 signs the person out, so a database error must not become one: it goes to the error handler
+  try {
     if (_sql) {
       const rows = await _sql`SELECT password_hash FROM users WHERE user_id = ${decoded.user_id} AND is_active = 1`;
       // Tokens from before this check have no pv; they run out within 24 hours
@@ -38,10 +44,10 @@ async function authenticateToken(req, res, next) {
     }
 
     req.user = decoded;
-    next();
   } catch (err) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    return next(err);
   }
+  next();
 }
 
 // user needs user_id, email, role, full_name and password_hash

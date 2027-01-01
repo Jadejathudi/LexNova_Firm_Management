@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireCurrentPage } = require('../lib/pageVersion');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken } = require('../middleware/auth');
 const { requireRole } = require('../middleware/rbac');
@@ -134,7 +135,7 @@ module.exports = function (sql) {
   });
 
   // POST /requests — a client's request is held until they have paid; staff book directly
-  router.post('/requests', authenticateToken, async (req, res) => {
+  router.post('/requests', authenticateToken, requireCurrentPage, async (req, res) => {
     const { advocate_id, client_name, client_phone, client_email, matter_type, brief, urgency, preferred_mode, preferred_date, preferred_time } = req.body;
 
     if (!advocate_id || !matter_type) return res.status(400).json({ error: 'Advocate and matter type are required' });

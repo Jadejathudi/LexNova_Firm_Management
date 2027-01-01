@@ -36,10 +36,14 @@ async function apiFetch(endpoint, options = {}) {
   return data;
 }
 
+// Sent with requests whose answer has changed, so the server can ask older open pages to refresh instead of
+// letting them misread it (server/lib/pageVersion.js)
+const PAGE_VERSION = 2;
+
 export const api = {
   // Auth
-  createConsultationRequest: (data) => apiFetch('/consultations/requests', { method: 'POST', body: JSON.stringify(data) }),
-  register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  createConsultationRequest: (data) => apiFetch('/consultations/requests', { method: 'POST', body: JSON.stringify({ ...data, page_version: PAGE_VERSION }) }),
+  register: (data) => apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ ...data, page_version: PAGE_VERSION }) }),
   resendCode: (code_id) => apiFetch('/auth/code/resend', { method: 'POST', body: JSON.stringify({ code_id }) }),
   forgotPassword: (email) => apiFetch('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (data) => apiFetch('/auth/password/reset', { method: 'POST', body: JSON.stringify(data) }),

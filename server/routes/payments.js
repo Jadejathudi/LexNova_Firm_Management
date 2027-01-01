@@ -6,6 +6,7 @@ const { notify } = require('../lib/notify');
 const { loadSettings, inr, REVIEWER_CHOICES, reviewRoles } = require('../lib/paymentSettings');
 const createBookings = require('../lib/bookings');
 const { REFUND_ROLES } = require('../lib/sessions');
+const { upiQr } = require('../lib/upiQr');
 
 // Direct UPI payments. Clients pay the firm's own UPI ID, number or QR code outside ClearCase and
 // enter the reference number (UTR). UPI does not tell us that money arrived, so an invoice becomes
@@ -105,9 +106,12 @@ module.exports = function (sql) {
   }
 
   // The UPI details a client pays to, or null while UPI payments are off or have no details yet
-  async function payTo() {
+  // qr_made: the QR code was made here for this amount, not uploaded by the managing partner
+  async function payTo(amount, note) {
     const { can_pay, payee_name, upi_id, mobile, qr_image } = await loadSettings(sql);
-    return can_pay ? { payee_name, upi_id, mobile, qr_image } : null;
+    if (!can_pay) return null;
+    const made = !qr_image && upi_id ? upiQr({ payee_name, upi_id }, amount, note) : null;
+    return { payee_name, upi_id, mobile, qr_image: qr_image || made, qr_made: Boolean(made) };
   }
 
   const readUtr = (body) => {
@@ -197,7 +201,7 @@ module.exports = function (sql) {
       const invoice = await findOwnInvoice(req.user, req.params.id);
       if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
       const [pay_to, [payment]] = await Promise.all([
-        payTo(),
+        payTo(invoice.total_amount, invoice.invoice_number),
         sql`SELECT utr, status, reject_reason, created_at FROM invoice_payments WHERE invoice_id = ${invoice.invoice_id} ORDER BY created_at DESC LIMIT 1`,
       ]);
       res.json({ invoice, payment: payment || null, pay_to });
@@ -233,7 +237,7 @@ module.exports = function (sql) {
       if (!order) return res.status(404).json({ error: 'Booking not found' });
       const [settings, pay_to, [payment]] = await Promise.all([
         loadSettings(sql),
-        payTo(),
+        payTo(order.amount, order.kind === 'urgent' ? 'Urgent help' : 'Consultation'),
         sql`SELECT utr, status, reject_reason, created_at FROM invoice_payments WHERE order_id = ${order.order_id} ORDER BY created_at DESC LIMIT 1`,
       ]);
       res.json({ order, payment: payment || null, pay_to, reply_message: order.kind === 'urgent' ? settings.urgent_message : settings.booking_message });

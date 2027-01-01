@@ -80,6 +80,8 @@ export default function UpiPay({ amount, note, payTo, forWhat, deadline, onExpir
   const [formError, setFormError] = useState('');
   const [sending, setSending] = useState(false);
   const [askFailed, setAskFailed] = useState(false);
+  const [badImage, setBadImage] = useState(false);
+  const uploadedQr = payTo?.qr_image && !payTo.qr_made && !badImage ? payTo.qr_image : null;
 
   const send = async (work) => {
     setSending(true);
@@ -146,12 +148,12 @@ export default function UpiPay({ amount, note, payTo, forWhat, deadline, onExpir
           {amount > UPI_DAILY_LIMIT && (
             <div className="notice" style={{ background: 'var(--warn-bg)', color: '#7A5A1A', marginBottom: 14 }}>Most banks allow up to ₹1 lakh a day by UPI. Please contact us before paying.</div>
           )}
-          {payTo.qr_image
-            ? <img src={payTo.qr_image} alt={`UPI QR code for ${payTo.payee_name}`} className="pay-qr" />
+          {uploadedQr
+            ? <img src={uploadedQr} onError={() => setBadImage(true)} alt={`UPI QR code for ${payTo.payee_name}`} className="pay-qr" />
             : payTo.upi_id && <QrCode value={upiLink(payTo, amount, note)} label={`UPI QR code to pay ${inr(amount)} to ${payTo.payee_name}`} />}
-          {(payTo.qr_image || payTo.upi_id) && (
+          {(uploadedQr || payTo.upi_id) && (
             <div className="ui-muted" style={{ textAlign: 'center', marginBottom: 12 }}>
-              {isPhone ? 'Scan from another phone, or pay with the details below.' : 'Google Pay, PhonePe, Paytm, BHIM or any UPI app.'}{payTo.qr_image ? ` Enter ${inr(amount)} if it is not filled in.` : ''}
+              {isPhone ? 'Scan from another phone, or pay with the details below.' : 'Google Pay, PhonePe, Paytm, BHIM or any UPI app.'}{uploadedQr ? ` Enter ${inr(amount)} if it is not filled in.` : ''}
             </div>
           )}
           {payTo.upi_id && isPhone && <a className="btn btn-primary btn-full" href={upiLink(payTo, amount, note)} style={{ marginBottom: 10 }}>Open my UPI app</a>}

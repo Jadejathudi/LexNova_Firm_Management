@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireCurrentPage } = require('../lib/pageVersion');
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { authenticateToken, generateToken } = require('../middleware/auth');
@@ -21,7 +22,7 @@ module.exports = function (sql) {
   }
 
   // POST /api/auth/register — emails a code; the account is created by /register/verify
-  router.post('/register', async (req, res) => {
+  router.post('/register', requireCurrentPage, async (req, res) => {
     const body = req.body || {};
     const full_name = String(body.full_name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
